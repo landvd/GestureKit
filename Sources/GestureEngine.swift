@@ -62,7 +62,6 @@ final class GestureEngine {
     private var chordActive = false
     private var chordStart: CGPoint = .zero
     private var chordMoved = false
-    private var chordKeyFired: String?
     /// The chord was started by the right button alone (config.gestureButton == "right").
     /// Its down was swallowed; a release without a stroke replays the right click.
     private var rightSolo = false
@@ -71,17 +70,6 @@ final class GestureEngine {
     private var chordPoints: [CGPoint] = []
     private var cornerAccum: CGFloat = 0
     private var lastCornerFire = Date.distantPast
-
-    // US keyboard keyCode -> character, for two-button + key gestures.
-    private static let keyChars: [Int: String] = [
-        0: "a", 11: "b", 8: "c", 2: "d", 14: "e", 3: "f", 5: "g", 4: "h",
-        34: "i", 38: "j", 40: "k", 37: "l", 46: "m", 45: "n", 31: "o", 35: "p",
-        12: "q", 15: "r", 1: "s", 17: "t", 32: "u", 9: "v", 13: "w", 7: "x",
-        16: "y", 6: "z", 29: "0", 18: "1", 19: "2", 20: "3", 21: "4", 23: "5",
-        22: "6", 26: "7", 28: "8", 25: "9",
-        43: ",", 47: ".", 44: "/", 39: "'", 33: "[", 30: "]", 27: "-", 24: "=",
-        41: ";", 42: "\\", 50: "`"
-    ]
 
     init(config: Config) {
         self.config = config
@@ -129,20 +117,6 @@ final class GestureEngine {
         case .otherMouseUp:
             let b = event.getIntegerValueField(.mouseEventButtonNumber)
             return buttonUp(b, at: point, event: event)
-
-        case .keyDown:
-            // 只在按住鼠标手势时看字母键（双键 / 右键 + 字母）
-            if chordActive {
-                let key = chordKey(for: event)
-                if let key, let spec = ruleset().gestures["twoKey.key.\(key)"] {
-                    Actions.shared.perform(spec)
-                    onRecognized?(Recognition(gestureID: "twoKey.key.\(key)", spec: spec, score: 100, via: .key),
-                                  [], frontBundleID() ?? "")
-                    chordKeyFired = key
-                    return nil
-                }
-            }
-            return Unmanaged.passUnretained(event)
 
         case .scrollWheel:
             handleCornerScroll(at: point, event: event)
@@ -237,7 +211,6 @@ final class GestureEngine {
         chordActive = false
         chordPoints = []
         chordMoved = false
-        chordKeyFired = nil
         rightSolo = false
         draining = false
         downButtons.removeAll()
@@ -250,7 +223,6 @@ final class GestureEngine {
         chordPoints = [point]
         chordStart = point
         chordMoved = false
-        chordKeyFired = nil
         rightSolo = false
         draining = false
     }
@@ -273,7 +245,7 @@ final class GestureEngine {
         let point = lastPoint
         let moved = chordMoved || distance(from: chordStart, to: point) >= config.minDistance
         let points = chordPoints, start = chordStart
-        if rightSolo, !moved, chordKeyFired == nil {
+        if rightSolo, !moved {
             // 只是单击右键：在按下的位置补发一次右键（带合成标记，不会再进手势）
             deferWork { GestureEngine.replayRightClick(at: start) }
             chordPoints = []
@@ -284,7 +256,7 @@ final class GestureEngine {
             return
         }
 
-        if chordKeyFired == nil, moved {
+        if moved {
             // Recognition (~1–3 ms) runs after the tap callback returns, off the tap thread,
             // on a snapshot — so neither this release nor the next mouse event waits for DTW.
             let rules = ruleset(), cfg = config, app = frontBundleID() ?? ""
@@ -308,7 +280,6 @@ final class GestureEngine {
         chordPoints = []
         chordActive = false
         chordMoved = false
-        chordKeyFired = nil
         rightSolo = false
         if !downButtons.isEmpty { draining = true }
     }
@@ -397,14 +368,6 @@ final class GestureEngine {
 
     private func distance(from a: CGPoint, to b: CGPoint) -> CGFloat {
         hypot(b.x - a.x, b.y - a.y)
-    }
-
-    private func chordKey(for event: CGEvent) -> String? {
-        let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        guard var ch = GestureEngine.keyChars[code] else { return nil }
-        let shift = event.flags.contains(.maskShift)
-        if ch == "," && shift { ch = "<" }
-        return ch
     }
 
     var isDraining: Bool { draining }

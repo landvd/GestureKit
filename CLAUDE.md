@@ -5,10 +5,11 @@
 `GestureKit` 是一个 macOS 菜单栏鼠标手势工具（Swift + AppKit，无第三方依赖），
 最初用来替代 BetterAndBetter 中用户实际在用的那部分功能，现在独立演进。
 
-当前状态：v0.3（精简版）。保留：鼠标手势（右键或双键起手，直线/斜线/折线/字母/自定义图形）、
+当前状态：v0.3（精简版）。保留：鼠标手势（右键或双键起手，直线/斜线/折线/上下/`< >`/自定义图形）、
 边角滚轮（音量/亮度，音量步长可调）、平滑滚动（开关 + 最短步长/速度增益/持续时间）、Safari 拖链接后台开标签、115 个预设动作、手势记录与学习、设置窗口、导入导出、中英文、权限向导、稳定签名。
 **已移除，不要再加回**：窗口吸附、触控板手势、滚轮方向、妙控鼠标、键盘触发、脚本库、iCloud 同步、
-学习教程/免费 Apps/问题反馈页、导入原版 `.BABPreset`、「按键识别」页（HID 设备枚举）。
+学习教程/免费 Apps/问题反馈页、导入原版 `.BABPreset`、「按键识别」页（HID 设备枚举）、
+字母手势（画字母、按住右键按字母键，2026-11-16 删除）。
 `--selftest` 全绿；设置窗口改动后跑 `--ui-click-test`（真实点击每个侧栏，约 30 秒，期间别动鼠标）。
 
 ## 先读
@@ -50,7 +51,7 @@ open -a ./GestureKit.app
 - **线程模型**：事件 tap 跑在独立线程 `TapThread`（不是主线程）。`GestureEngine` 的状态**只在这条线程上读写**：
   主线程改配置/暂停走 `TapThread.shared.perform`（AppDelegate 的 `onEngine` / `setEngineConfig`），
   主线程用 `AppDelegate.config` 副本；轨迹经 `onChordStroke` 交给主线程，
-  外部变化（屏幕布局、前台 App）经 `engineQueue` 交回；事件 tap 不监听普通鼠标移动（只要按键、拖动、滚轮、按键盘）；形状识别在 `deferWork`（后台队列）里用规则快照算，不碰引擎状态。
+  外部变化（屏幕布局、前台 App）经 `engineQueue` 交回；事件 tap 不监听普通鼠标移动（只要按键、拖动、滚轮；不监听键盘）；形状识别在 `deferWork`（后台队列）里用规则快照算，不碰引擎状态。
   测试里这些钩子默认同步。改动后跑 `--tap-isolation-test`（主线程被卡 400ms 时光标事件仍应 < 20ms）。
 - **事件 tap 回调里不能有任何可能变慢的调用**：不调 NSScreen / NSWorkspace（用引擎里的缓存）、
   不做 IO、不跑 AppleScript / AX / 子进程；动作一律经 `Actions.executor` 在 `Actions.workQueue` 执行。

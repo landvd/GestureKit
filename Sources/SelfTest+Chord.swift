@@ -123,15 +123,9 @@ extension SelfTest {
             check("right mode: plain right click is replayed at the press point",
                   r == [false, false, false] && fired.isEmpty && replayed == [a], "\(r) \(replayed)")
 
-            // 按住右键 + 字母键 → 字母规则，不补发右键
-            fired = []; replayed = []
-            let e = rightEngine()
-            _ = run(e, [(.rightMouseDown, a, 1)])
-            let key = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!   // A
-            let kr = e.handle(type: .keyDown, event: key)
-            _ = run(e, [(.rightMouseUp, a, 1)])
-            check("right mode: right + A → twoKey.key.a, key swallowed, no replay",
-                  kr == nil && fired.first?.op == "minimizeAll" && replayed.isEmpty)
+            // 按键手势已删除：事件 tap 不监听键盘，按住右键时按键也只是普通按键
+            check("right mode: the tap never sees keyboard events",
+                  EventTap.eventMask & (1 << CGEventType.keyDown.rawValue) == 0)
 
             // 左键在右键模式下完全照常
             r = run(rightEngine(), [(.leftMouseDown, a, 0), (.leftMouseDragged, b, 0), (.leftMouseUp, b, 0)])
@@ -162,7 +156,7 @@ extension SelfTest {
         do {
             let json = #"""
             {"version":1,"enabled":true,"minDistance":24,"cornerSize":40,"gestureButton":"right","rulesets":{
-              "default":{"gestures":{"twoKey.key.a":{"type":"window","op":"minimizeAll"},
+              "default":{"gestures":{"twoKey.key.>":{"type":"window","op":"minimizeAll"},
                                      "twoKey.downRight":{"type":"window","op":"minimize"},
                                      "twoKey.left":{"type":"system","op":"pageBack"},
                                      "twoKey.upLeft":{"type":"window","op":"restore"}}},
@@ -174,7 +168,7 @@ extension SelfTest {
             }
             let rs = GestureEngine.effectiveRules(cfg, app: "com.apple.Safari").gestures
             check("rules merge: app inherits global rules it doesn't define",
-                  rs["twoKey.key.a"]?.op == "minimizeAll" && rs["twoKey.downRight"]?.op == "minimize")
+                  rs["twoKey.key.>"]?.op == "minimizeAll" && rs["twoKey.downRight"]?.op == "minimize")
             check("rules merge: app rule wins over the global one", rs["twoKey.left"]?.op == "closeTab")
             check("rules merge: disabled app rule switches the gesture off in that app", rs["twoKey.upLeft"] == nil)
             check("rules merge: other apps use the global rules",
@@ -184,11 +178,6 @@ extension SelfTest {
             let savedPost = GestureEngine.postRightClick
             defer { GestureEngine.postRightClick = savedPost }
             GestureEngine.postRightClick = { _ in }
-            fired = []
-            _ = run(e, [(.rightMouseDown, a, 1)])
-            _ = e.handle(type: .keyDown, event: CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!)
-            _ = run(e, [(.rightMouseUp, a, 1)])
-            check("Safari: right + A → global minimizeAll", fired.first?.op == "minimizeAll", "\(fired.map(\.op))")
             fired = []
             _ = run(e, [(.rightMouseDown, a, 1), (.rightMouseDragged, CGPoint(x: a.x + 40, y: a.y + 40), 1),
                         (.rightMouseDragged, CGPoint(x: a.x + 90, y: a.y + 90), 1),
@@ -206,7 +195,6 @@ extension SelfTest {
             var g: [String: ActionSpec] = [:]
             for id in ["upThenLeft", "upThenRight", "downThenLeft", "downThenRight",
                        "upLeft", "upRight", "downLeft", "downRight", "left", "up"] { g["twoKey.\(id)"] = act(id) }
-            g["twoKey.key.f"] = act("F"); g["twoKey.key.l"] = act("L")      // same shapes as ↑→ / ↓→
             cfg.rulesets = ["default": Ruleset(gestures: g)]
             /// Draw a polyline with the left+right chord, sampled every 6 pt.
             func draw(_ poly: [CGPoint]) -> String? {
@@ -246,13 +234,10 @@ extension SelfTest {
             check("polyline: diagonal ↖ still the diagonal rule", draw([P(0, 0), P(-150, -150)]) == "upLeft")
             check("polyline: diagonal ↘ still the diagonal rule", draw([P(0, 0), P(150, 150)]) == "downRight")
             check("polyline: straight ↑ still the straight rule", draw([P(0, 0), P(0, -200)]) == "up")
-            // 与字母 F / L 同形：每次都判给折线（不随字典顺序变化）
-            let ties = (0..<20).map { _ in draw([P(0, 0), P(0, -150), P(150, -150)]) }
-            check("polyline: ↑→ beats the same-shaped letter F every time", ties.allSatisfy { $0 == "upThenRight" }, "\(Set(ties.map { $0 ?? "-" }))")
             // 名称 / 编辑器
             let opts = Set(RuleDraft.gestureOptions(for: .normalMouse).map(\.id))
             check("polyline: editor offers the 4 new gestures",
-                  opts.isSuperset(of: GlyphLibrary.polylineIDs) && opts.contains("twoKey.upLeft"))
+                  opts.isSuperset(of: ["twoKey.upThenLeft", "twoKey.upThenRight", "twoKey.downThenLeft", "twoKey.downThenRight"]) && opts.contains("twoKey.upLeft"))
             check("polyline: names",
                   PrefModel.gestureName("twoKey.upThenLeft") == L("按住右键 + ") + L("上左") + " ↑←"
                   && PrefModel.gestureName("twoKey.downThenRight") == L("按住右键 + ") + L("下右") + " ↓→")
@@ -304,7 +289,6 @@ extension SelfTest {
             var cfg = Config.defaultConfig
             var g: [String: ActionSpec] = [:]
             for id in ["upThenDown", "up", "down", "upLeft", "upRight", "upThenLeft", "upThenRight"] { g["twoKey.\(id)"] = act(id) }
-            g["twoKey.key.a"] = act("A"); g["twoKey.key.v"] = act("V")
             cfg.rulesets = ["default": Ruleset(gestures: g)]
             func draw(_ poly: [CGPoint]) -> String? {
                 fired = []
@@ -331,7 +315,6 @@ extension SelfTest {
             check("up-down: comes back only part way", draw([P(0, 0), P(0, -200), P(4, -90)]) == "upThenDown")
             check("up-down: straight up is still ↑", draw([P(0, 0), P(0, -200)]) == "up")
             check("up-down: straight down is still ↓", draw([P(0, 0), P(0, 200)]) == "down")
-            check("up-down: a wide caret is still the letter A", draw([P(0, 0), P(90, -180), P(180, 0)]) == "A")
             let def = Config.defaultConfig.rulesets["default"]?.gestures["twoKey.upThenDown"]
             check("up-down: factory default is refresh ⌘R", def?.type == "shortcut" && def?.keyCode == 15
                   && def?.modifiers == 0x00100000 && def?.note == "刷新")
@@ -367,8 +350,7 @@ extension SelfTest {
             check("apps: 所有应用程序 can't be deleted",
                   PrefModel.removingApp("default", from: cfg).rulesets["default"] != nil)
             check("apps: deleted app falls back to the global rules",
-                  GestureEngine.effectiveRules(r, app: "com.citrolabs.ego.lite").gestures["twoKey.key.t"] == nil
-                  && GestureEngine.effectiveRules(r, app: "com.citrolabs.ego.lite").gestures["twoKey.key.a"]?.op == "minimizeAll")
+                  GestureEngine.effectiveRules(r, app: "com.citrolabs.ego.lite").gestures["twoKey.key.>"]?.op == "minimizeAll")
             // 取消确认：什么都不改（不写盘）
             let model = PrefModel(config: cfg)
             model.confirmRemoveApp = { _ in false }

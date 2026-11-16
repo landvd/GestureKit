@@ -197,11 +197,10 @@ struct Config: Codable {
             "twoKey.downLeft":  noted(shortcut(3, cmdCtrl, "⌃⌘F"), "退出全屏"),
             // 上下 ↑↓：刷新
             "twoKey.upThenDown": noted(shortcut(15, cmd, "⌘R"), "刷新"),
-            // two-button + key
-            "twoKey.key.a":     window("minimizeAll", "全部最小化"),
-            "twoKey.key.v":     window("restoreAll", "恢复全部"),
+            // < 退出当前 App / > 全部最小化
             "twoKey.key.<":     ActionSpec(type: "quitApp", keyCode: nil, modifiers: nil,
                                            label: "退出当前 App", op: nil, delta: nil),
+            "twoKey.key.>":     window("minimizeAll", "全部最小化"),
             // hot corners + scroll
             // 往上滚 = 调高 / 调亮
             "corner.topRight.up":       volume(6),
@@ -211,9 +210,6 @@ struct Config: Codable {
         ])
 
         let browser = Ruleset(gestures: [
-            "twoKey.key.t":  shortcut(17, cmd, "⌘T"),
-            "twoKey.key.f":  shortcut(13, cmd, "⌘W"),
-            "twoKey.key.r":  shortcut(15, cmd, "⌘R"),
             "twoKey.left":   shortcut(33, cmd, "⌘["),
             "twoKey.right":  shortcut(30, cmd, "⌘]")
         ])

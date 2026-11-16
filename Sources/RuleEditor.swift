@@ -170,7 +170,7 @@ struct RuleDraft: Identifiable {
             ids = ["left", "right", "up", "down", "upLeft", "upRight", "downLeft", "downRight",
                    "upThenLeft", "upThenRight", "downThenLeft", "downThenRight", "upThenDown"]
                 .map { "twoKey.\($0)" }
-            ids += "abcdefghijklmnopqrstuvwxyz".map { "twoKey.key.\($0)" } + ["twoKey.key.<"]
+            ids += ["twoKey.key.<", "twoKey.key.>"]
             return ids.map { ($0, PrefModel.gestureName($0)) } + [(customChoice, L("自定义绘图…"))]
         case .hotCorners:
             for corner in ["topLeft", "topRight", "bottomLeft", "bottomRight"] {
@@ -180,20 +180,6 @@ struct RuleDraft: Identifiable {
             break
         }
         return ids.map { ($0, PrefModel.gestureName($0)) }
-    }
-
-    /// Click gestures that take over every ordinary click of that kind.
-    /// Same-shaped gestures: ↑→ is drawn exactly like the letter F, ↓→ like L.
-    /// When a rule set has both, the polyline wins (Recognizer.recognize).
-    static func gestureHint(_ id: String) -> String? {
-        switch id {
-        case "twoKey.upThenRight", "twoKey.key.f":
-            return L("提示：「上右 ↑→」与字母 F 画法相同；两条都设置时触发「上右」")
-        case "twoKey.downThenRight", "twoKey.key.l":
-            return L("提示：「下右 ↓→」与字母 L 画法相同；两条都设置时触发「下右」")
-        default:
-            return nil
-        }
     }
 
     /// 所有应用程序 + apps that already have rules + running regular apps.
@@ -396,11 +382,6 @@ struct RuleEditorView: View {
 
             if draft.gestureID == RuleDraft.customChoice {
                 row(L("图形：")) { canvas }
-            }
-
-            if let hint = RuleDraft.gestureHint(draft.gestureID) {
-                Text(hint).font(.system(size: 10)).foregroundColor(UI.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             row(L("动作：")) {

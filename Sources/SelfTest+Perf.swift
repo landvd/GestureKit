@@ -40,11 +40,11 @@ extension SelfTest {
         // Release (recognition) with every glyph rule present
         var rng = P.RNG(state: 7)
         let e2 = P.engine(P.fullConfig())
-        _ = P.stroke(e2, P.render("S", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 8,
+        _ = P.stroke(e2, P.render("↑↓", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 8,
                                   origin: center, rng: &rng), fired: fired)          // warm-up
         var rel: [UInt64] = []
         for _ in 0..<10 {
-            rel.append(P.stroke(e2, P.render("S", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 2,
+            rel.append(P.stroke(e2, P.render("↑↓", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 2,
                                              origin: center, rng: &rng), fired: fired).1)
         }
         let r = P.micros(rel)

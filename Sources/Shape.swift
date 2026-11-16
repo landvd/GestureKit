@@ -126,7 +126,7 @@ enum ShapeMatcher {
     /// Returns 0…100, matching the original's scoring curve.
     ///
     /// Templates are tried at a few horizontal scales so a narrow/sloppy
-    /// letter still matches, while arrows keep their direction (a horizontal
+    /// glyph still matches, while arrows keep their direction (a horizontal
     /// line is unaffected by x scaling).
     static func score(template: [CGPoint], drawn: [CGPoint]) -> Double {
         guard let first = drawn.first else { return 0 }
@@ -148,8 +148,8 @@ enum ShapeMatcher {
 
 // MARK: - Built-in glyph templates
 
-/// The original app generates these procedurally (A–Z, `<`, `>`, 8 arrows).
-/// We define the ones the default/user rules use; unknown glyphs return nil.
+/// Arrows, two-stroke polylines, ↑↓ and `<` `>`. Letters were dropped (2026-11-16):
+/// never used, and F / L were drawn exactly like ↑→ / ↓→.
 enum GlyphLibrary {
 
     static func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
@@ -165,7 +165,6 @@ enum GlyphLibrary {
         case "↙": return [P(100, 0), P(0, 100)]
         case "↘": return [P(0, 0), P(100, 100)]
         // Two-stroke polylines (上左 / 上右 / 下左 / 下右): first leg, then a right-angle turn.
-        // ↑→ and ↓→ have the same shape as the letters F and L (see `polylineIDs`).
         case "↑←": return [P(100, 100), P(100, 0), P(0, 0)]
         case "↑→": return [P(0, 100), P(0, 0), P(100, 0)]
         case "↓←": return [P(100, 0), P(100, 100), P(0, 100)]
@@ -174,20 +173,6 @@ enum GlyphLibrary {
         case "↑↓": return [P(50, 100), P(50, 0), P(50, 100)]
         case "<": return [P(100, 0), P(0, 50), P(100, 100)]
         case ">": return [P(0, 0), P(100, 50), P(0, 100)]
-        case "A": return [P(0, 100), P(50, 0), P(100, 100)]
-        case "V": return [P(0, 0), P(50, 100), P(100, 0)]
-        case "T": return [P(0, 0), P(100, 0), P(50, 0), P(50, 100)]
-        case "F": return [P(0, 100), P(0, 0), P(100, 0)]
-        case "L": return [P(0, 0), P(0, 100), P(100, 100)]
-        case "Z": return [P(0, 0), P(100, 0), P(0, 100), P(100, 100)]
-        case "C": return [P(100, 0), P(50, 10), P(0, 50), P(50, 90), P(100, 100)]
-        case "O": return [P(50, 0), P(10, 50), P(50, 100), P(90, 50), P(50, 0)]
-        case "S": return [P(100, 0), P(20, 15), P(80, 50), P(20, 85), P(100, 100)]
-        case "M": return [P(0, 100), P(0, 0), P(50, 60), P(100, 0), P(100, 100)]
-        case "N": return [P(0, 100), P(0, 0), P(100, 100), P(100, 0)]
-        case "U": return [P(0, 0), P(0, 80), P(50, 100), P(100, 80), P(100, 0)]
-        case "W": return [P(0, 0), P(25, 100), P(50, 40), P(75, 100), P(100, 0)]
-        case "H": return [P(0, 0), P(0, 100), P(0, 50), P(100, 50), P(100, 0), P(100, 100)]
         default: return nil
         }
     }
@@ -199,11 +184,6 @@ enum GlyphLibrary {
         "upThenLeft": "↑←", "upThenRight": "↑→", "downThenLeft": "↓←", "downThenRight": "↓→",
         "upThenDown": "↑↓",
     ]
-    /// The two-stroke gestures. On an equal score they beat a letter of the same shape
-    /// (↑→ = F, ↓→ = L) so a rule set with both behaves the same every time.
-    static let polylineIDs: Set<String> = ["twoKey.upThenLeft", "twoKey.upThenRight",
-                                           "twoKey.downThenLeft", "twoKey.downThenRight", "twoKey.upThenDown"]
-
     /// Templates to score a glyph against (best one counts). The two-stroke glyphs add a
     /// long-first and a short-first version: people rarely draw both legs the same length,
     /// and the matcher only absorbs ~1.3× of aspect change by itself.
@@ -226,7 +206,7 @@ enum GlyphLibrary {
     static func glyph(forGestureID id: String) -> String? {
         if id.hasPrefix("twoKey.key.") {
             let c = String(id.dropFirst("twoKey.key.".count))
-            return c.uppercased()
+            return c == "<" || c == ">" ? c : nil
         }
         if id.hasPrefix("twoKey.") {
             return directionGlyphs[String(id.dropFirst("twoKey.".count))]

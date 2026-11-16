@@ -191,9 +191,6 @@ private struct RatingSheet: View {
                      ? L("*以后类似的画法不再触发「%@」", PrefModel.shortGestureName(r.gestureID ?? ""))
                      : L("*这一笔会存成你选的手势的个人样本，以后类似的画法直接认成它"))
                     .font(.system(size: 10)).foregroundColor(UI.secondary)
-            } else {
-                Text(L("*这是「按住右键 + 字母键」触发的，没有笔画可学，只记录评价"))
-                    .font(.system(size: 10)).foregroundColor(UI.secondary)
             }
             HStack {
                 Text(L("评价："))
@@ -246,7 +243,7 @@ extension PrefModel {
     static func historyResult(_ r: GestureRecord) -> String {
         let name = shortGestureName(r.gestureID ?? "")
         switch r.via {
-        case .shape, .direction, .key: return "\(name) → \(r.action)"
+        case .shape, .direction: return "\(name) → \(r.action)"
         case .none:     return L("未识别")
         case .unsure:   return L("%@ → 把握不足，未执行「%@」", name, r.action)
         case .rejected: return L("%@ → 已按反馈忽略「%@」", name, r.action)

@@ -55,31 +55,6 @@ enum SelfTest {
         expect("twoKey.downLeft → ⌃⌘F", { chord(origin, CGPoint(x: 520, y: 580)) }) {
             $0?.type == "shortcut" && $0?.keyCode == 3
         }
-        expect("twoKey+key a → minimizeAll", {
-            let engine = makeEngine()
-            _ = engine.handle(type: .leftMouseDown, event: mouse(.leftMouseDown, origin, button: .left))
-            _ = engine.handle(type: .rightMouseDown, event: mouse(.rightMouseDown, origin, button: .right))
-            let k = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
-            _ = engine.handle(type: .keyDown, event: k)
-        }) { $0?.type == "window" && $0?.op == "minimizeAll" }
-
-        expect("twoKey+key v → restoreAll", {
-            let engine = makeEngine()
-            _ = engine.handle(type: .leftMouseDown, event: mouse(.leftMouseDown, origin, button: .left))
-            _ = engine.handle(type: .rightMouseDown, event: mouse(.rightMouseDown, origin, button: .right))
-            let k = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true)!
-            _ = engine.handle(type: .keyDown, event: k)
-        }) { $0?.type == "window" && $0?.op == "restoreAll" }
-
-        expect("twoKey+shift+, → quitApp", {
-            let engine = makeEngine()
-            _ = engine.handle(type: .leftMouseDown, event: mouse(.leftMouseDown, origin, button: .left))
-            _ = engine.handle(type: .rightMouseDown, event: mouse(.rightMouseDown, origin, button: .right))
-            let k = CGEvent(keyboardEventSource: nil, virtualKey: 43, keyDown: true)!
-            k.flags = .maskShift
-            _ = engine.handle(type: .keyDown, event: k)
-        }) { $0?.type == "quitApp" }
-
         // Hot corner: scroll down in the top-right corner of the main screen.
         let screen = NSScreen.screens.first!
         let corner = CGPoint(x: screen.frame.maxX - 10, y: 10)   // CG coords, top-right
@@ -136,12 +111,19 @@ enum SelfTest {
         expect("shape → → ⌘]", { draw([CGPoint(x: 600, y: 400), CGPoint(x: 720, y: 400)]) }) {
             $0?.type == "shortcut" && $0?.keyCode == 30
         }
-        expect("shape A → minimizeAll", {
-            draw([CGPoint(x: 600, y: 500), CGPoint(x: 660, y: 380), CGPoint(x: 720, y: 500)])
+        expect("shape < → quitApp", {
+            draw([CGPoint(x: 720, y: 380), CGPoint(x: 600, y: 440), CGPoint(x: 720, y: 500)])
+        }) { $0?.type == "quitApp" }
+        let keyIDs: Set<String> = ["twoKey.key.<", "twoKey.key.>"]
+        expect("letters removed: no letter templates, rules or editor options", {}) { _ in
+            ["A", "V", "F", "L", "T"].allSatisfy { GlyphLibrary.template(for: $0) == nil }
+            && GlyphLibrary.glyph(forGestureID: "twoKey.key.a") == nil
+            && Config.defaultConfig.rulesets.values.allSatisfy { $0.gestures.keys.filter { $0.hasPrefix("twoKey.key.") }.allSatisfy(keyIDs.contains) }
+            && Set(RuleDraft.gestureOptions(for: .normalMouse).map(\.id).filter { $0.hasPrefix("twoKey.key.") }) == keyIDs
+        }
+        expect("shape > → minimizeAll", {
+            draw([CGPoint(x: 600, y: 380), CGPoint(x: 720, y: 440), CGPoint(x: 600, y: 500)])
         }) { $0?.type == "window" && $0?.op == "minimizeAll" }
-        expect("shape V → restoreAll", {
-            draw([CGPoint(x: 600, y: 380), CGPoint(x: 660, y: 500), CGPoint(x: 720, y: 380)])
-        }) { $0?.type == "window" && $0?.op == "restoreAll" }
 
         // 窗口布局几何（Cocoa 坐标，y 向上）
         let vf = CGRect(x: 0, y: 25, width: 1000, height: 700)
@@ -312,7 +294,7 @@ enum SelfTest {
             let safari = merged.rulesets["com.apple.Safari"]?.gestures
             check("import merge: same id overridden", safari?["twoKey.key.t"]?.label == "imported")
             check("import merge: new id added, others kept", safari?["twoKey.key.z"] != nil
-                  && safari?["twoKey.key.r"] != nil && merged.rulesets["default"] != nil)
+                  && safari?["twoKey.left"] != nil && merged.rulesets["default"] != nil)
             check("import merge: blacklist union", merged.blacklist == ["com.a", "com.b"])
             let replaced = ConfigIO.combine(current: mine, imported: theirs, mode: .replace)
             check("import replace: takes file as-is", replaced.rulesets["default"] == nil && replaced.blacklist == ["com.b"])

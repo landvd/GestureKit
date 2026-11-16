@@ -8,7 +8,6 @@ struct Recognition {
     enum Via: String, Codable {
         case shape          // matched a glyph / custom / learned stroke
         case direction      // no shape, but a clearly straight stroke → ←/→/↑/↓ rule
-        case key            // chord + letter key (no stroke to judge)
         case none           // nothing matched → 「未识别」
         case rejected       // matched, but looks like a stroke the user said must not fire
         case unsure         // dangerous action (quit / close) without enough confidence
@@ -19,7 +18,7 @@ struct Recognition {
     var via: Via
 
     /// Runs an action only for these.
-    var fires: Bool { spec != nil && (via == .shape || via == .direction || via == .key) }
+    var fires: Bool { spec != nil && (via == .shape || via == .direction) }
 }
 
 enum Recognizer {
@@ -90,15 +89,13 @@ enum Recognizer {
     // MARK: - Shapes
 
     /// Best-scoring rule. `taught`: the score came from a stroke the user taught this gesture.
-    /// Ties never depend on dictionary order: polyline over letter (↑→ = F, ↓→ = L), then a
-    /// taught match over a built-in one, then the id.
+    /// Ties never depend on dictionary order: a taught match over a built-in one, then the id.
     private static func bestShape(points: [CGPoint], rules: Ruleset, config: Config)
         -> (id: String, spec: ActionSpec, score: Double, taught: Bool)? {
         guard points.count >= 2 else { return nil }
-        typealias Cand = (id: String, spec: ActionSpec, score: Double, polyline: Bool, taught: Bool)
+        typealias Cand = (id: String, spec: ActionSpec, score: Double, taught: Bool)
         func better(_ a: Cand, than b: Cand) -> Bool {
             if a.score != b.score { return a.score > b.score }
-            if a.polyline != b.polyline { return a.polyline }
             if a.taught != b.taught { return a.taught }
             return a.id < b.id
         }
@@ -108,7 +105,7 @@ enum Recognizer {
             guard !templates.isEmpty else { continue }
             let s = templates.map { ShapeMatcher.score(template: $0, drawn: points) }.max() ?? 0
             let learned = (config.learnedStrokes?[id] ?? []).map { ShapeMatcher.score(template: $0, drawn: points) }.max() ?? 0
-            let c: Cand = (id, spec, s, GlyphLibrary.polylineIDs.contains(id), learned > 0 && learned >= s)
+            let c: Cand = (id, spec, s, learned > 0 && learned >= s)
             if best == nil || better(c, than: best!) { best = c }
         }
         return best.map { ($0.id, $0.spec, $0.score, $0.taught) }

@@ -371,7 +371,7 @@ final class PrefModel: ObservableObject {
             return L("按住右键 + 自定义图形 ") + String(id.dropFirst(GlyphLibrary.customPrefix.count))
         }
         if id.hasPrefix("twoKey.key.") {
-            return L("按住右键 + ") + String(id.dropFirst("twoKey.key.".count)).uppercased()
+            return L("按住右键 + ") + String(id.dropFirst("twoKey.key.".count))
         }
         if id.hasPrefix("twoKey.") {
             let suffix = String(id.dropFirst("twoKey.".count))
@@ -770,7 +770,7 @@ struct PreferencesView: View {
                                 Text(L("左右双键")).tag("chord")
                             }.labelsHidden().frame(width: 140)
                         }
-                        Text(L("*按住右键：画完松开执行动作；只单击右键（没画）时右键菜单照常弹出\n*两种方式共用同一套手势规则，按住时按字母键的规则也照样可用"))
+                        Text(L("*按住右键：画完松开执行动作；只单击右键（没画）时右键菜单照常弹出\n*两种方式共用同一套手势规则"))
                             .font(.system(size: 10)).foregroundColor(UI.secondary)
                         Toggle(L("Safari：把链接拖到页面内松开，在后台新标签打开"), isOn: Binding(
                             get: { model.config.dragLinkToNewTab ?? true },

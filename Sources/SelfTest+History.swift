@@ -96,7 +96,7 @@ extension SelfTest {
 
         // 记录：引擎上报每一次手势
         do {
-            let e = GestureEngine(config: cfg(["twoKey.right": act("前进"), "twoKey.key.a": act("全部最小化", "window")]))
+            let e = GestureEngine(config: cfg(["twoKey.right": act("前进")]))
             e.rulesetOverride = "selftest.none"
             e.isButtonHeld = { _ in true }
             var got: [(Recognition, Int)] = []
@@ -104,17 +104,6 @@ extension SelfTest {
             func ev(_ t: CGEventType, _ p: CGPoint, _ b: CGMouseButton) -> CGEvent {
                 CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: b)!
             }
-            _ = e.handle(type: .leftMouseDown, event: ev(.leftMouseDown, P(0, 0), .left))
-            _ = e.handle(type: .rightMouseDown, event: ev(.rightMouseDown, P(0, 0), .right))
-            for x in stride(from: 10, through: 200, by: 10) {
-                _ = e.handle(type: .leftMouseDragged, event: ev(.leftMouseDragged, P(CGFloat(x), 0), .left))
-            }
-            _ = e.handle(type: .keyDown, event: CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!)
-            _ = e.handle(type: .rightMouseUp, event: ev(.rightMouseUp, P(200, 0), .right))
-            _ = e.handle(type: .leftMouseUp, event: ev(.leftMouseUp, P(200, 0), .left))
-            check("history: chord + letter key is reported as a key gesture",
-                  got.count == 1 && got.first?.0.via == .key && got.first?.0.gestureID == "twoKey.key.a", "\(got.map { $0.0.via })")
-            got = []
             _ = e.handle(type: .leftMouseDown, event: ev(.leftMouseDown, P(0, 0), .left))
             _ = e.handle(type: .rightMouseDown, event: ev(.rightMouseDown, P(0, 0), .right))
             for x in stride(from: 10, through: 200, by: 10) {
@@ -172,22 +161,22 @@ extension SelfTest {
 
         // 自动学习：反例
         do {
-            var c = cfg(["twoKey.key.a": act("全部最小化", "window"), "twoKey.upThenDown": act("刷新")])
-            let wideA = stroke([P(0, 0), P(90, -180), P(180, 0)])
-            let first = rec(c, wideA)
-            check("reject: the stroke first runs A", first.fires && first.gestureID == "twoKey.key.a")
-            let record = GestureRecord(time: Date(), app: "", points: GestureHistory.compact(wideA), gestureID: "twoKey.key.a",
+            var c = cfg(["twoKey.key.>": act("全部最小化", "window"), "twoKey.upThenDown": act("刷新")])
+            let wide = stroke([P(0, 0), P(160, 90), P(0, 180)])
+            let first = rec(c, wide)
+            check("reject: the stroke first runs >", first.fires && first.gestureID == "twoKey.key.>")
+            let record = GestureRecord(time: Date(), app: "", points: GestureHistory.compact(wide), gestureID: "twoKey.key.>",
                                        score: first.score, via: .shape, action: "全部最小化")
             c = GestureHistory.learning(from: record, intended: GestureHistory.noneIntended, into: c)
-            let again = rec(c, stroke([P(0, 0), P(92, -176), P(182, 2)]))
-            check("reject: after 「不该触发」 the same kind of stroke no longer runs A",
+            let again = rec(c, stroke([P(0, 0), P(164, 88), P(2, 182)]))
+            check("reject: after 「不该触发」 the same kind of stroke no longer runs >",
                   !again.fires && again.via == .rejected, "\(again.via)")
             check("reject: other gestures are unaffected", rec(c, stroke([P(0, 0), P(0, -180), P(0, 0)])).fires)
-            let taught = GestureHistory.learning(from: record, intended: "twoKey.key.a", into: c)
-            check("reject: teaching it back as A removes the counter-example",
-                  taught.rejectedStrokes?["twoKey.key.a"]?.isEmpty == true)
-            let keyOnly = GestureRecord(time: Date(), app: "", points: [], gestureID: "twoKey.key.a", score: 100, via: .key, action: "")
-            check("reject: a key gesture has nothing to learn",
+            let taught = GestureHistory.learning(from: record, intended: "twoKey.key.>", into: c)
+            check("reject: teaching it back as > removes the counter-example",
+                  taught.rejectedStrokes?["twoKey.key.>"]?.isEmpty == true)
+            let keyOnly = GestureRecord(time: Date(), app: "", points: [], gestureID: "twoKey.key.>", score: 100, via: .none, action: "")
+            check("reject: a record without a stroke has nothing to learn",
                   GestureHistory.learnedCount(GestureHistory.learning(from: keyOnly, intended: GestureHistory.noneIntended, into: c))
                     == GestureHistory.learnedCount(c))
             let legacy = #"{"version":1,"enabled":true,"minDistance":24,"cornerSize":40,"rulesets":{}}"#

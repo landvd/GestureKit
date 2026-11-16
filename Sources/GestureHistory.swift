@@ -19,7 +19,7 @@ struct GestureRecord: Codable, Identifiable, Equatable {
     var intended: String?
     var comment: String?
 
-    var fired: Bool { via == .shape || via == .direction || via == .key }
+    var fired: Bool { via == .shape || via == .direction }
 }
 
 /// The last `capacity` gestures, newest first; saved to history.json next to rules.json.
@@ -92,7 +92,7 @@ final class GestureHistory: ObservableObject {
 
     /// Apply a 👎 to the config: 「我想画的是 X」 teaches the stroke to X; 「不该触发」 records it
     /// as a counter-example of what fired. Returns the config unchanged when there is
-    /// nothing to learn (no stroke, e.g. a chord + letter key gesture).
+    /// nothing to learn (no stroke).
     static func learning(from r: GestureRecord, intended: String, into config: Config) -> Config {
         guard r.points.count >= 2 else { return config }
         var c = config

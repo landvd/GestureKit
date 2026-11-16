@@ -21,7 +21,7 @@ extension SelfTest {
             names.filter { $0.isEmpty || L10n.containsCJK($0) }
         }
         let devicePages: [PrefPage] = [.normalMouse, .hotCorners]
-        let gestureIDs = ["twoKey.left", "twoKey.downRight", "twoKey.key.a", "twoKey.key.<",
+        let gestureIDs = ["twoKey.left", "twoKey.downRight", "twoKey.key.<", "twoKey.key.>",
                           GlyphLibrary.customPrefix + "1",
                           "corner.topLeft.up", "corner.bottomRight.down",
                           "twoKey.upThenLeft", "twoKey.downThenRight"]
@@ -66,7 +66,7 @@ extension SelfTest {
         check("i18n: en gesture names", badNames.isEmpty, badNames.joined(separator: ", "))
         check("i18n: en gesture wording",
               PrefModel.gestureName("corner.topLeft.up") == "Top-Left Corner Scroll Up"
-                && PrefModel.gestureName("twoKey.key.a") == "Right Button + A"
+                && PrefModel.gestureName("twoKey.key.>") == "Right Button + >"
                 && PrefModel.gestureName("twoKey.upThenLeft") == "Right Button + Up-Left ↑←",
               PrefModel.gestureName("twoKey.upThenLeft"))
         let badPages = badEnglish(PrefPage.allCases.map(\.title))
@@ -92,7 +92,7 @@ extension SelfTest {
                 && ActionCatalog.hudText(for: noteless) == "窗口最小化")
         check("i18n: zh gesture names",
               PrefModel.gestureName("corner.topLeft.up") == "左上角滚轮向上"
-                && PrefModel.gestureName("twoKey.key.a") == "按住右键 + A"
+                && PrefModel.gestureName("twoKey.key.>") == "按住右键 + >"
                 && PrefModel.gestureName("twoKey.upThenLeft") == "按住右键 + 上左 ↑←"
                 && PrefModel.gestureName(GlyphLibrary.customPrefix + "2") == "按住右键 + 自定义图形 2")
         check("i18n: zh page title", PrefPage.hotCorners.title == "边角触发")

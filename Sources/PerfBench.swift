@@ -71,11 +71,9 @@ enum PerfBench {
         ("↑←", "twoKey.upThenLeft"), ("↑→", "twoKey.upThenRight"), ("↓←", "twoKey.downThenLeft"), ("↓→", "twoKey.downThenRight"),
         ("↑↓", "twoKey.upThenDown"),
         ("<", "twoKey.key.<"), (">", "twoKey.key.>"),
-    ] + "AVTFLZCOSMNUWH".map { (String($0), "twoKey.key.\($0.lowercased())") }
+    ]
 
-    /// Glyphs with identical templates: drawing either one counts as a hit for both.
-    static let sameShape: [String: String] = ["F": "↑→", "↑→": "F", "L": "↓→", "↓→": "L"]
-    static func isHit(_ drawn: String, _ got: String?) -> Bool { got == drawn || (got != nil && sameShape[drawn] == got) }
+    static func isHit(_ drawn: String, _ got: String?) -> Bool { got == drawn }
 
     /// Polyline → points every `step` pt (what a mouse at that speed would report).
     static func sample(_ poly: [CGPoint], step: CGFloat) -> [CGPoint] {
@@ -186,15 +184,15 @@ enum PerfBench {
         // P2 — release cost vs stroke length and rule count
         do {
             var rng = RNG(state: 1)
-            for (label, cfg) in [("default rules", Config.defaultConfig), ("default + 24 glyph rules", fullConfig())] {
+            for (label, cfg) in [("default rules", Config.defaultConfig), ("default + \(glyphIDs.count) glyph rules", fullConfig())] {
                 for n in [30, 200, 1000] {
                     let e = engine(cfg)
-                    _ = stroke(e, render("S", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 8,
+                    _ = stroke(e, render("↑↓", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: 8,
                                          origin: center, rng: &rng), fired: fired)    // warm-up (one-time init)
                     var ts: [UInt64] = []
                     for _ in 0..<40 {
                         let step = max(1, 400.0 / Double(n))
-                        let pts = render("S", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: step,
+                        let pts = render("↑↓", size: 250, aspect: 1, rotateDeg: 0, jitter: 1, step: step,
                                          origin: center, rng: &rng)
                         ts.append(stroke(e, pts, fired: fired).1)
                     }
@@ -245,11 +243,11 @@ enum PerfBench {
             var tinyShape = 0
             for _ in 0..<200 {
                 // extent stays below the 30 pt gate even with jitter (size ≤ 22 + 3σ)
-                let pts = render(["A", "S", "O"][Int(rng.next() % 3)], size: rng.range(10, 22), aspect: 1, rotateDeg: 0,
+                let pts = render(["<", ">", "↑↓"][Int(rng.next() % 3)], size: rng.range(10, 22), aspect: 1, rotateDeg: 0,
                                  jitter: 1, step: 3, origin: center, rng: &rng)
-                if let g = stroke(e, pts, fired: fired).0, g.count == 1, g.first!.isLetter { tinyShape += 1 }
+                if let g = stroke(e, pts, fired: fired).0, ["<", ">", "↑↓"].contains(g) { tinyShape += 1 }
             }
-            add("P3 tiny strokes (< 30pt) fire a letter", "\(tinyShape)/200", "0", tinyShape == 0)
+            add("P3 tiny strokes (< 30pt) fire a shape", "\(tinyShape)/200", "0", tinyShape == 0)
         }
 
         // P4 — trail cost per event

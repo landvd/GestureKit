@@ -58,7 +58,7 @@ final class EventTap {
             .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
             .otherMouseDown, .otherMouseUp,
             .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
-            .keyDown, .scrollWheel,
+            .scrollWheel,
         ]
         return types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
     }()
@@ -160,8 +160,7 @@ enum TapStats {
             CGEventType.mouseMoved.rawValue: "moved", CGEventType.leftMouseDragged.rawValue: "lDrag",
             CGEventType.rightMouseDragged.rawValue: "rDrag", CGEventType.leftMouseDown.rawValue: "lDown",
             CGEventType.leftMouseUp.rawValue: "lUp", CGEventType.rightMouseDown.rawValue: "rDown",
-            CGEventType.rightMouseUp.rawValue: "rUp", CGEventType.scrollWheel.rawValue: "scroll",
-            CGEventType.keyDown.rawValue: "key"]
+            CGEventType.rightMouseUp.rawValue: "rUp", CGEventType.scrollWheel.rawValue: "scroll"]
         var parts = samples.sorted { $0.key < $1.key }.map { k, v -> String in
             let s = v.sorted()
             func us(_ q: Double) -> Double { Double(s[Int(Double(s.count - 1) * q)]) / 1000 }
