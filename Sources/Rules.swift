@@ -193,7 +193,7 @@ struct Config: Codable {
             "twoKey.right":     noted(shortcut(30, cmd, "⌘]"), "前进"),
             "twoKey.upLeft":    window("restore", "恢复最小化"),
             "twoKey.downRight": window("minimize", "最小化"),
-            "twoKey.upRight":   window("fullscreen", "全屏/退出全屏"),
+            "twoKey.upRight":   window("restoreAll", "恢复全部"),
             "twoKey.downLeft":  noted(shortcut(3, cmdCtrl, "⌃⌘F"), "退出全屏"),
             // 上下 ↑↓：刷新
             "twoKey.upThenDown": noted(shortcut(15, cmd, "⌘R"), "刷新"),

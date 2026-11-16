@@ -6,6 +6,9 @@ final class Actions {
 
     static let shared = Actions()
 
+    /// The app 全部最小化 hid; 恢复全部 unhides it (only that one).
+    private var hiddenByMinimizeAll: NSRunningApplication?
+
     /// When true, actions are logged instead of executed (used by --selftest).
     static var dryRun = false
     /// Optional hook used by tests to observe dispatched actions.
@@ -231,9 +234,18 @@ final class Actions {
                 let app = Actions.axApp(running.processIdentifier)
                 for w in windows(of: app) { setMinimized(w, true) }
             }
-            if let front = effects.frontmostApplication { front.hide() }
+            // Windows that can't be minimized (full screen, panels) go away with the app hidden;
+            // remember it so 恢复全部 can show it again (other apps the user hid stay hidden).
+            if let front = effects.frontmostApplication {
+                effects.setHidden(front, true)
+                hiddenByMinimizeAll = front
+            }
 
         case "restoreAll":
+            if let app = hiddenByMinimizeAll {
+                hiddenByMinimizeAll = nil
+                effects.setHidden(app, false)
+            }
             for running in effects.runningApplications where running.activationPolicy == .regular {
                 let app = Actions.axApp(running.processIdentifier)
                 for w in windows(of: app) where isMinimized(w) {
@@ -839,6 +851,8 @@ protocol ActionEffects: AnyObject {
     var frontmostApplication: NSRunningApplication? { get }
     /// Ask an app to quit (the same request as 「退出」 in its Dock / menu-bar menu).
     func terminate(_ app: NSRunningApplication)
+    /// Hide / unhide an app (⌘H).
+    func setHidden(_ app: NSRunningApplication, _ hidden: Bool)
     var frontmostBundleID: String? { get }
     var runningApplications: [NSRunningApplication] { get }
 
@@ -888,6 +902,7 @@ final class SystemActionEffects: ActionEffects {
 
     var frontmostApplication: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
     func terminate(_ app: NSRunningApplication) { app.terminate() }
+    func setHidden(_ app: NSRunningApplication, _ hidden: Bool) { _ = hidden ? app.hide() : app.unhide() }
     var frontmostBundleID: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var runningApplications: [NSRunningApplication] { NSWorkspace.shared.runningApplications }
 

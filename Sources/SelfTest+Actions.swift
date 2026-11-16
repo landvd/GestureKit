@@ -13,7 +13,7 @@ final class RecordingActionEffects: ActionEffects {
         case post(CGEvent)
         case axSet(String), axPerform(String)
         case run(String, [String], wait: Bool)
-        case appleScript(String), terminate(String)
+        case appleScript(String), terminate(String), setHidden(String, Bool)
         case volume(Double)
         case open(URL), openApplication(URL)
         case coreDock(String), lockScreen, setBluetooth(Int32), selectInputSource
@@ -64,6 +64,7 @@ final class RecordingActionEffects: ActionEffects {
     func applicationURL(bundleID: String) -> URL? { installedApps[bundleID] }
     func openApplication(_ url: URL) { calls.append(.openApplication(url)) }
     func terminate(_ app: NSRunningApplication) { calls.append(.terminate(app.bundleIdentifier ?? "?")) }
+    func setHidden(_ app: NSRunningApplication, _ hidden: Bool) { calls.append(.setHidden(app.bundleIdentifier ?? "?", hidden)) }
     func fileExists(_ path: String) -> Bool { existingPaths.contains(path) }
     var cursorLocation: CGPoint { cursor }
     /// Physical button state seen by actions; tests flip it to simulate a held button.
@@ -193,6 +194,29 @@ extension SelfTest {
             let okB = fxB.calls.count == 1 && { if case .brightness(let d, let t) = fxB.calls[0] {
                 return d == -0.0625 && t == "external" }; return false }()
             check("actions: brightness goes to DisplayBrightness with delta+target", okB)
+        }
+
+        // MARK: 全部最小化 hides the front app; 恢复全部 shows exactly that one again
+        do {
+            func window(_ op: String) -> ActionSpec {
+                ActionSpec(type: "window", keyCode: nil, modifiers: nil, label: nil, op: op, delta: nil)
+            }
+            func hides(_ fx: RecordingActionEffects) -> [String] {
+                fx.calls.compactMap { if case let .setHidden(id, h) = $0 { return "\(id):\(h)" }; return nil }
+            }
+            let fx = RecordingActionEffects()
+            let actions = Actions()
+            actions.effects = fx
+            fx.frontApp = NSRunningApplication.current
+            let me = NSRunningApplication.current.bundleIdentifier ?? "?"
+            actions.perform(window("restoreAll"))
+            check("actions: 恢复全部 with nothing hidden by us unhides nothing", hides(fx).isEmpty, "\(hides(fx))")
+            actions.perform(window("minimizeAll"))
+            fx.frontApp = nil
+            actions.perform(window("restoreAll"))
+            actions.perform(window("restoreAll"))
+            check("actions: 全部最小化 hides the front app, 恢复全部 unhides it once",
+                  hides(fx) == ["\(me):true", "\(me):false"], "\(hides(fx))")
         }
 
         // MARK: never quit GestureKit itself

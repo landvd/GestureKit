@@ -121,6 +121,9 @@ enum SelfTest {
             && Config.defaultConfig.rulesets.values.allSatisfy { $0.gestures.keys.filter { $0.hasPrefix("twoKey.key.") }.allSatisfy(keyIDs.contains) }
             && Set(RuleDraft.gestureOptions(for: .normalMouse).map(\.id).filter { $0.hasPrefix("twoKey.key.") }) == keyIDs
         }
+        expect("shape ↗ → restoreAll", {
+            draw([CGPoint(x: 600, y: 500), CGPoint(x: 720, y: 380)])
+        }) { $0?.type == "window" && $0?.op == "restoreAll" }
         expect("shape > → minimizeAll", {
             draw([CGPoint(x: 600, y: 380), CGPoint(x: 720, y: 440), CGPoint(x: 600, y: 500)])
         }) { $0?.type == "window" && $0?.op == "minimizeAll" }
