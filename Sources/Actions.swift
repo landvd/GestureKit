@@ -6,8 +6,10 @@ final class Actions {
 
     static let shared = Actions()
 
-    /// The app 全部最小化 hid; 恢复全部 unhides it (only that one).
+    /// What 全部最小化 put away; 恢复全部 brings back exactly this — never windows that were
+    /// already minimized, nor apps the user had hidden (⌘H) and left in the background.
     private var hiddenByMinimizeAll: NSRunningApplication?
+    private var minimizedByMinimizeAll: [AXUIElement] = []
 
     /// When true, actions are logged instead of executed (used by --selftest).
     static var dryRun = false
@@ -230,9 +232,12 @@ final class Actions {
             }
 
         case "minimizeAll":
-            for running in effects.runningApplications where running.activationPolicy == .regular {
+            for running in effects.runningApplications where running.activationPolicy == .regular && !running.isHidden {
                 let app = Actions.axApp(running.processIdentifier)
-                for w in windows(of: app) { setMinimized(w, true) }
+                for w in windows(of: app) where !isMinimized(w) {
+                    setMinimized(w, true)
+                    minimizedByMinimizeAll.append(w)
+                }
             }
             // Windows that can't be minimized (full screen, panels) go away with the app hidden;
             // remember it so 恢复全部 can show it again (other apps the user hid stay hidden).
@@ -246,12 +251,11 @@ final class Actions {
                 hiddenByMinimizeAll = nil
                 effects.setHidden(app, false)
             }
-            for running in effects.runningApplications where running.activationPolicy == .regular {
-                let app = Actions.axApp(running.processIdentifier)
-                for w in windows(of: app) where isMinimized(w) {
-                    setMinimized(w, false)
-                    effects.axPerform(w, kAXRaiseAction as String)
-                }
+            let windows = minimizedByMinimizeAll
+            minimizedByMinimizeAll = []
+            for w in windows where isMinimized(w) {     // closed or restored by hand since: skip
+                setMinimized(w, false)
+                effects.axPerform(w, kAXRaiseAction as String)
             }
 
         case "fullscreen":

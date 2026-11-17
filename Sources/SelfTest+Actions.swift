@@ -39,7 +39,8 @@ final class RecordingActionEffects: ActionEffects {
     var cursor = CGPoint(x: 1, y: 2)
 
     var frontmostApplication: NSRunningApplication? { frontApp }
-    var runningApplications: [NSRunningApplication] { [] }
+    var runningApps: [NSRunningApplication] = []
+    var runningApplications: [NSRunningApplication] { runningApps }
 
     func post(_ event: CGEvent) { calls.append(.post(event.copy() ?? event)) }
     func axCopy(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? { axHook?(element, attribute) }
@@ -217,6 +218,36 @@ extension SelfTest {
             actions.perform(window("restoreAll"))
             check("actions: 全部最小化 hides the front app, 恢复全部 unhides it once",
                   hides(fx) == ["\(me):true", "\(me):false"], "\(hides(fx))")
+
+            // 只恢复「全部最小化」收起的窗口：之前就最小化的不动
+            if let app = NSWorkspace.shared.runningApplications.first(where: {
+                $0.activationPolicy == .regular && !$0.isHidden }) {
+                let open = AXUIElementCreateApplication(999_981), old = AXUIElementCreateApplication(999_982)
+                var minimized = [false, true]                    // [open, old]
+                let wfx = RecordingActionEffects()
+                wfx.runningApps = [app]
+                wfx.axHook = { el, attr in
+                    if attr == kAXWindowsAttribute as String { return [open, old] as CFArray }
+                    if attr == kAXMinimizedAttribute as String {
+                        return (CFEqual(el, open) ? minimized[0] : minimized[1]) as CFBoolean
+                    }
+                    return nil
+                }
+                let wa = Actions()
+                wa.effects = wfx
+                func sets() -> Int { wfx.calls.filter { if case .axSet("AXMinimized") = $0 { return true }; return false }.count }
+                wa.perform(window("restoreAll"))
+                let before = sets()
+                wa.perform(window("minimizeAll"))
+                let minSets = sets() - before
+                minimized[0] = true
+                wa.perform(window("restoreAll"))
+                let restoreSets = sets() - before - minSets
+                wa.perform(window("restoreAll"))
+                check("actions: 恢复全部 restores only what 全部最小化 put away",
+                      before == 0 && minSets == 1 && restoreSets == 1 && sets() == 2,
+                      "before \(before) min \(minSets) restore \(restoreSets) total \(sets())")
+            }
         }
 
         // MARK: never quit GestureKit itself
