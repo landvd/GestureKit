@@ -227,6 +227,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dir: FileManager.default.temporaryDirectory.appendingPathComponent("gk-clothesline-demo"))
             ClotheslineController.shared.store.removeAll()
             ClotheslineDemo.seed(ClotheslineController.shared.store)
+            // 示例密码卡：密码只放内存，不写钥匙串
+            let demoVault = PasswordVault(dir: ClotheslineController.shared.store.dir, secrets: MemorySecretStore())
+            demoVault.entries.forEach { demoVault.remove($0.id) }
+            demoVault.add(name: "公司邮箱", password: "demo")
+            ClotheslineController.shared.vault = demoVault
             ClotheslineController.shared.demoOnMainScreen = true
         }
         applyClothesline(config)

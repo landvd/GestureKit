@@ -176,6 +176,67 @@ extension SelfTest {
             let back = (try? JSONDecoder().decode(Config.self, from: JSONEncoder().encode(cfg)))?.clotheslineEnabled
             check("line: turning it off survives a save", back == false)
         }
+
+        // MARK: 常用密码（假钥匙串 + 假剪贴板，不碰真实的）
+        do {
+            let pdir = dir.appendingPathComponent("pw")
+            let keys = MemorySecretStore(), pb = FakePasswordPasteboard()
+            var pending: [() -> Void] = []
+            func vault() -> PasswordVault {
+                let v = PasswordVault(dir: pdir, secrets: keys, pasteboard: pb)
+                v.after = { s, block in if s == PasswordVault.clearAfter { pending.append(block) } }
+                return v
+            }
+            let v = vault()
+            let secret = "s3cr€t-密码"
+            let e = v.add(name: " 公司邮箱 ", password: secret)
+            check("password: added with a trimmed name, secret in the keychain",
+                  e?.name == "公司邮箱" && keys.items[e?.id ?? ""] == secret)
+            let index = (try? String(contentsOf: pdir.appendingPathComponent("passwords.json"), encoding: .utf8)) ?? ""
+            check("password: the index file never holds the password", index.contains("公司邮箱") && !index.contains(secret))
+            check("password: not part of the config / export",
+                  !(String(data: (try? JSONEncoder().encode(Config.defaultConfig)) ?? Data(), encoding: .utf8) ?? "").contains("password"))
+            check("password: empty name or password is refused",
+                  v.add(name: "  ", password: "x") == nil && v.add(name: "a", password: "") == nil && v.entries.count == 1)
+            check("password: survives a restart", vault().entries == v.entries && vault().password(e!.id) == secret)
+
+            check("password: click copies it, marked concealed + transient", v.copy(e!.id)
+                  && pb.text == secret && pb.concealed && pending.count == 1)
+            pending.removeFirst()()
+            check("password: cleared after \(Int(PasswordVault.clearAfter)) s if still on the clipboard", pb.text == nil)
+            _ = v.copy(e!.id)
+            pb.userCopied("别的东西")
+            pending.removeFirst()()
+            check("password: something copied since → clipboard left alone", pb.text == "别的东西")
+
+            check("password: rename keeps the secret; empty new password keeps it too",
+                  v.update(e!.id, name: "邮箱", password: "") && v.entries.first?.name == "邮箱" && keys.items[e!.id] == secret)
+            check("password: new password replaces the old", v.update(e!.id, name: "邮箱", password: "new") && keys.items[e!.id] == "new")
+            for i in 0..<10 { _ = v.add(name: "p\(i)", password: "x") }
+            check("password: at most \(PasswordVault.capacity) cards", v.entries.count == PasswordVault.capacity && v.isFull)
+            v.remove(e!.id)
+            check("password: taking one off deletes it from the keychain",
+                  keys.items[e!.id] == nil && !v.entries.contains { $0.id == e!.id } && vault().entries.count == PasswordVault.capacity - 1)
+            check("password: copying a missing one fails quietly", !v.copy("nope") && pending.isEmpty)
+            check("password: the line makes room for password cards",
+                  ClotheslineLayout.frames(aspects: [ClotheslinePasswordCard.aspect, 1.5], width: 800).count == 2)
+        }
         return out
     }
+}
+
+final class MemorySecretStore: SecretStore {
+    private(set) var items: [String: String] = [:]
+    func set(_ secret: String, for id: String) -> Bool { items[id] = secret; return true }
+    func get(_ id: String) -> String? { items[id] }
+    func delete(_ id: String) { items[id] = nil }
+}
+
+final class FakePasswordPasteboard: PasswordPasteboard {
+    private(set) var changeCount = 0
+    private(set) var text: String?
+    private(set) var concealed = false
+    func writeConcealed(_ text: String) -> Int { changeCount += 1; self.text = text; concealed = true; return changeCount }
+    func clear() { changeCount += 1; text = nil; concealed = false }
+    func userCopied(_ s: String) { changeCount += 1; text = s; concealed = false }
 }

@@ -13,6 +13,8 @@ final class ClotheslineController: NSObject {
     static let hotkeyModifiers: UInt32 = UInt32(controlKey | optionKey)
 
     lazy var store = ClotheslineStore()   // --clothesline-demo 换成临时文件夹
+    /// 常用密码卡：名称跟着衣架文件夹走（预览 / demo 用临时文件夹，就没有密码卡）
+    lazy var vault = PasswordVault(dir: store.dir)
 
     private var panel: NSPanel?
     private var lineView: ClotheslineView?
@@ -32,8 +34,10 @@ final class ClotheslineController: NSObject {
     var dragging = false
     /// 右键菜单开着：不收起（鼠标在菜单上就算离开了衣架）
     var menuOpen = false
-    /// 拖动中、菜单开着、「撤销」提示还在：都不自动收起
-    private var holdOpen: Bool { dragging || menuOpen || undoWork != nil }
+    /// 添加 / 编辑密码的小窗开着：不收起
+    private var dialogOpen = false
+    /// 拖动中、菜单开着、小窗开着、「撤销」提示还在：都不自动收起
+    private var holdOpen: Bool { dragging || menuOpen || dialogOpen || undoWork != nil }
     private(set) var isShown = false
     private(set) var enabled = false
     /// 衣架样式（设置或衣架右键改）；换了就重摆
@@ -132,6 +136,79 @@ final class ClotheslineController: NSObject {
 
     var hasUnpinned: Bool { store.items.contains { !$0.pinned } }
 
+    // MARK: - 常用密码
+
+    func copyPassword(_ id: String) {
+        if vault.copy(id) {
+            HUD.shared.show(L("已复制密码，%d 秒后清除", Int(PasswordVault.clearAfter)), duration: 1.0)
+        } else {
+            HUD.shared.show(L("读取密码失败"), duration: 1.0)
+        }
+    }
+
+    func addPassword() {
+        guard !vault.isFull else { return }
+        guard let (name, pw) = passwordDialog(title: L("添加常用密码"), name: "", editing: false) else { return }
+        if vault.add(name: name, password: pw) != nil {
+            Log.write("clothesline: password added (\(vault.entries.count))")
+            reload()
+        } else {
+            HUD.shared.show(L("保存密码失败"), duration: 1.0)
+        }
+    }
+
+    func editPassword(_ id: String) {
+        guard let e = vault.entries.first(where: { $0.id == id }),
+              let (name, pw) = passwordDialog(title: L("编辑常用密码"), name: e.name, editing: true) else { return }
+        if vault.update(id, name: name, password: pw) { reload() } else { HUD.shared.show(L("保存密码失败"), duration: 1.0) }
+    }
+
+    func removePassword(_ id: String) {
+        guard let e = vault.entries.first(where: { $0.id == id }) else { return }
+        let a = NSAlert()
+        a.messageText = L("取下「%@」？", e.name)
+        a.informativeText = L("密码会从钥匙串里删除，无法恢复。")
+        a.addButton(withTitle: L("取下"))
+        a.addButton(withTitle: L("取消"))
+        dialogOpen = true
+        NSApp.activate()
+        defer { dialogOpen = false }
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        vault.remove(id)
+        Log.write("clothesline: password removed (\(vault.entries.count))")
+        reload()
+    }
+
+    /// 名称 + 密码（不显示明文）。编辑时密码留空 = 不改。
+    private func passwordDialog(title: String, name: String, editing: Bool) -> (String, String)? {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = editing ? L("密码留空则不修改。") : L("密码只存在本机钥匙串里，不会出现在配置、导出和日志中。")
+        a.addButton(withTitle: L("保存"))
+        a.addButton(withTitle: L("取消"))
+        let nameField = NSTextField(string: name)
+        nameField.placeholderString = L("名称，比如：公司邮箱")
+        let pwField = NSSecureTextField(string: "")
+        pwField.placeholderString = editing ? L("新密码（可留空）") : L("密码")
+        let stack = NSStackView(views: [nameField, pwField])
+        stack.orientation = .vertical
+        stack.spacing = 8
+        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 56)
+        for f in [nameField, pwField] { f.widthAnchor.constraint(equalToConstant: 260).isActive = true }
+        a.accessoryView = stack
+        a.window.initialFirstResponder = name.isEmpty ? nameField : pwField
+        dialogOpen = true
+        NSApp.activate()
+        defer { dialogOpen = false }
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, editing || !pwField.stringValue.isEmpty else {
+            HUD.shared.show(L("名称和密码都不能为空"), duration: 1.0)
+            return nil
+        }
+        return (n, pwField.stringValue)
+    }
+
     // MARK: - Hover
 
     private func mouseMoved() {
@@ -201,7 +278,8 @@ final class ClotheslineController: NSObject {
 
     private func show(on screen: NSScreen, dropping: String?) {
         let panel = self.panel ?? makePanel()
-        let width = ClotheslineLayout.panelWidth(screenWidth: screen.frame.width, count: store.items.count)
+        let width = ClotheslineLayout.panelWidth(screenWidth: screen.frame.width,
+                                                 count: store.items.count + vault.entries.count)
         let h = ClotheslineLayout.panelHeight
         let top = min(screen.visibleFrame.maxY, screen.frame.maxY)
         panel.setFrame(NSRect(x: screen.frame.midX - width / 2, y: top - h, width: width, height: h), display: false)
@@ -266,6 +344,7 @@ final class ClotheslineView: NSView, NSMenuDelegate {
 
     private weak var controller: ClotheslineController?
     private var cards: [ClotheslineCard] = []
+    private var passwordCards: [ClotheslinePasswordCard] = []
     private let emptyLabel = NSTextField(labelWithString: L("截图后会挂在这里"))
     /// 「已清空 N 张　撤销」
     private let undoBar = NSStackView()
@@ -343,6 +422,8 @@ final class ClotheslineView: NSView, NSMenuDelegate {
     func restyle() {
         cards.forEach { $0.removeFromSuperview() }
         cards.removeAll()
+        passwordCards.forEach { $0.removeFromSuperview() }
+        passwordCards.removeAll()
         reload(dropping: nil)
         swingAll()
     }
@@ -360,7 +441,7 @@ final class ClotheslineView: NSView, NSMenuDelegate {
     func hideUndo() {
         undoAction = nil
         undoBar.isHidden = true
-        emptyLabel.isHidden = !(controller?.store.items.isEmpty ?? true)
+        emptyLabel.isHidden = !(controller?.store.items.isEmpty ?? true) || !(controller?.vault.entries.isEmpty ?? true)
     }
 
     @objc private func undoClicked() { undoAction?() }
@@ -375,6 +456,16 @@ final class ClotheslineView: NSView, NSMenuDelegate {
 
     @objc func clearLine() { controller?.clearUnpinned() }
 
+    /// 右键菜单里的「添加常用密码…」：满 5 张就灰掉
+    static func addPasswordItem(controller: ClotheslineController?, target: AnyObject) -> NSMenuItem {
+        let i = NSMenuItem(title: L("添加常用密码…"), action: #selector(ClotheslineView.addPassword), keyEquivalent: "")
+        i.target = target
+        i.isEnabled = !(controller?.vault.isFull ?? true)
+        return i
+    }
+
+    @objc func addPassword() { controller?.addPassword() }
+
     func menuWillOpen(_ menu: NSMenu) { controller?.menuOpen = true }
     func menuDidClose(_ menu: NSMenu) { controller?.menuOpen = false }
 
@@ -385,6 +476,7 @@ final class ClotheslineView: NSView, NSMenuDelegate {
         m.delegate = self
         m.autoenablesItems = false
         m.addItem(ClotheslineView.clearItem(controller: controller, target: self))
+        m.addItem(ClotheslineView.addPasswordItem(controller: controller, target: self))
         m.addItem(.separator())
         let title = NSMenuItem(title: L("衣架样式"), action: nil, keyEquivalent: "")
         title.isEnabled = false
@@ -413,9 +505,21 @@ final class ClotheslineView: NSView, NSMenuDelegate {
         guard let controller else { return }
         hidePreview()
         let items = controller.store.ordered
-        let frames = ClotheslineLayout.frames(
-            aspects: items.map { style.outerAspect($0.pointSize.width / max($0.pointSize.height, 1)) },
+        let entries = controller.vault.entries
+        let all = ClotheslineLayout.frames(
+            aspects: entries.map { _ in ClotheslinePasswordCard.aspect }
+                + items.map { style.outerAspect($0.pointSize.width / max($0.pointSize.height, 1)) },
             width: bounds.width, sag: style.sag)
+        // 密码卡挂最左（在固定的截图前面）
+        var oldPw = Dictionary(uniqueKeysWithValues: passwordCards.map { ($0.entry.id, $0) })
+        passwordCards = zip(entries, all.prefix(entries.count)).map { e, f in
+            let c = oldPw.removeValue(forKey: e.id) ?? ClotheslinePasswordCard(entry: e, controller: controller, line: self)
+            c.update(entry: e, frame: f)
+            if c.superview == nil { addSubview(c) }
+            return c
+        }
+        oldPw.values.forEach { $0.removeFromSuperview() }
+        let frames = Array(all.dropFirst(entries.count))
         // 复用已有卡片（保留缩略图），删掉不在的
         var old = Dictionary(uniqueKeysWithValues: cards.map { ($0.item.id, $0) })
         cards = zip(items, frames).map { item, f in
@@ -425,8 +529,8 @@ final class ClotheslineView: NSView, NSMenuDelegate {
             return c
         }
         old.values.forEach { $0.removeFromSuperview() }
-        emptyLabel.isHidden = !items.isEmpty || !undoBar.isHidden
-        if items.isEmpty {
+        emptyLabel.isHidden = !items.isEmpty || !entries.isEmpty || !undoBar.isHidden
+        if items.isEmpty && entries.isEmpty {
             emptyLabel.sizeToFit()
             emptyLabel.frame.origin = NSPoint(x: (bounds.width - emptyLabel.frame.width) / 2,
                                               y: ClotheslineLayout.lineY + style.sag + 10)
@@ -435,7 +539,10 @@ final class ClotheslineView: NSView, NSMenuDelegate {
         if let dropping, let c = cards.first(where: { $0.item.id == dropping }) { c.drop() }
     }
 
-    func swingAll() { cards.forEach { $0.swing(amplitude: 3) } }
+    func swingAll() {
+        cards.forEach { $0.swing(amplitude: 3) }
+        passwordCards.forEach { $0.swing(amplitude: 3) }
+    }
 
     // MARK: Preview
 
@@ -597,6 +704,10 @@ final class ClotheslineCard: NSView, NSDraggingSource {
 
     /// 夹子 / 胶带，画在卡片顶端正中，往上伸到绳子（卡片层坐标：左下原点，顶边 y = h）
     static func drawFastener(_ f: CALayer, style: ClotheslineStyle, item: ClotheslineStore.Item, cardSize: CGSize) {
+        drawFastener(f, style: style, id: item.id, pinned: item.pinned, cardSize: cardSize)
+    }
+
+    static func drawFastener(_ f: CALayer, style: ClotheslineStyle, id: String, pinned: Bool, cardSize: CGSize) {
         f.sublayers?.forEach { $0.removeFromSuperlayer() }
         f.frame = CGRect(origin: .zero, size: cardSize)
         let w = cardSize.width, h = cardSize.height, cx = w / 2
@@ -610,11 +721,11 @@ final class ClotheslineCard: NSView, NSDraggingSource {
             f.addSublayer(l)
             return l
         }
-        let (cr, cg, cb) = ClotheslineStyle.candy[ClotheslineStyle.candyIndex(item.id)]
+        let (cr, cg, cb) = ClotheslineStyle.candy[ClotheslineStyle.candyIndex(id)]
         switch style.fastener {
         case .woodClip:
             let wood = NSColor(calibratedRed: 0.75, green: 0.54, blue: 0.36, alpha: 1)
-            let clip = rect(CGRect(x: cx - 4.5, y: h - 18 + up + 2, width: 9, height: 18), item.pinned ? gray : wood, radius: 2)
+            let clip = rect(CGRect(x: cx - 4.5, y: h - 18 + up + 2, width: 9, height: 18), pinned ? gray : wood, radius: 2)
             let stripe = CALayer()
             stripe.frame = CGRect(x: 4, y: 2, width: 1, height: 14)
             stripe.backgroundColor = NSColor(calibratedWhite: 0, alpha: 0.25).cgColor
@@ -635,9 +746,9 @@ final class ClotheslineCard: NSView, NSDraggingSource {
             f.addSublayer(wire)
             let brass = NSColor(calibratedRed: 0.73, green: 0.46, blue: 0.09, alpha: 1)
             rect(CGRect(x: cx - 11, y: h - 7, width: 22, height: 11),
-                 item.pinned ? brass : NSColor(calibratedWhite: 0.16, alpha: 1), radius: 1.5)
+                 pinned ? brass : NSColor(calibratedWhite: 0.16, alpha: 1), radius: 1.5)
         case .plasticClip:
-            let color = item.pinned ? gray : NSColor(calibratedRed: cr, green: cg, blue: cb, alpha: 1)
+            let color = pinned ? gray : NSColor(calibratedRed: cr, green: cg, blue: cb, alpha: 1)
             let clip = rect(CGRect(x: cx - 5, y: h - 20 + up + 2, width: 10, height: 20), color, radius: 4)
             let hole = CALayer()
             hole.frame = CGRect(x: 3, y: 11, width: 4, height: 4)
@@ -645,10 +756,10 @@ final class ClotheslineCard: NSView, NSDraggingSource {
             hole.backgroundColor = NSColor(calibratedWhite: 1, alpha: 0.55).cgColor
             clip.addSublayer(hole)
         case .tape:
-            let color = item.pinned ? gray.withAlphaComponent(0.8)
+            let color = pinned ? gray.withAlphaComponent(0.8)
                 : NSColor(calibratedRed: cr, green: cg, blue: cb, alpha: 0.78)
             let tape = rect(CGRect(x: cx - 16, y: h - 8, width: 32, height: up + 10), color)
-            let tilt = (CGFloat(ClotheslineStyle.candyIndex(item.id + "t")) - 2) * 3 * .pi / 180
+            let tilt = (CGFloat(ClotheslineStyle.candyIndex(id + "t")) - 2) * 3 * .pi / 180
             tape.setAffineTransform(CGAffineTransform(rotationAngle: tilt))
         }
     }
@@ -754,6 +865,7 @@ final class ClotheslineCard: NSView, NSDraggingSource {
             m.delegate = line
             m.autoenablesItems = false
             m.addItem(ClotheslineView.clearItem(controller: controller, target: line))
+            m.addItem(ClotheslineView.addPasswordItem(controller: controller, target: line))
         }
         m.addItem(.separator())
         if let line {
@@ -785,6 +897,160 @@ final class ClotheslineCard: NSView, NSDraggingSource {
     @objc private func deleteItem() {
         controller?.store.remove(item.id)
         controller?.reload()
+    }
+}
+
+// MARK: - Password card
+
+/// 常用密码卡：带锁的标签卡，写名称和 ••••••，从不显示明文（右键「显示 3 秒」除外）。
+/// 单击复制密码（30 秒后自动清除），右键显示 / 编辑 / 取下。
+final class ClotheslinePasswordCard: NSView {
+
+    static let aspect: CGFloat = 1.35
+    static let revealSeconds: TimeInterval = 3
+
+    private(set) var entry: PasswordVault.Entry
+    private weak var controller: ClotheslineController?
+    private weak var line: ClotheslineView?
+    private let body = CALayer()
+    private let icon = CALayer()
+    private let nameLayer = CATextLayer()
+    private let dots = CATextLayer()
+    private let fastener = CALayer()
+    private var revealWork: DispatchWorkItem?
+    private static let pad = NSEdgeInsets(top: 14, left: 8, bottom: 8, right: 8)
+
+    init(entry: PasswordVault.Entry, controller: ClotheslineController, line: ClotheslineView) {
+        self.entry = entry
+        self.controller = controller
+        self.line = line
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        body.shadowColor = NSColor.black.cgColor
+        body.shadowOpacity = 0.28
+        body.shadowRadius = 3
+        body.shadowOffset = CGSize(width: 0, height: -2)
+        for t in [nameLayer, dots] {
+            t.alignmentMode = .center
+            t.contentsScale = 2
+            t.truncationMode = .end
+        }
+        nameLayer.fontSize = 11
+        nameLayer.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        dots.fontSize = 12
+        icon.contentsGravity = .resizeAspect
+        icon.contentsScale = 2
+        body.addSublayer(icon)
+        body.addSublayer(nameLayer)
+        body.addSublayer(dots)
+        body.addSublayer(fastener)
+        layer?.addSublayer(body)
+        for l in [body, icon, nameLayer, dots, fastener] {
+            l.actions = ["position": NSNull(), "bounds": NSNull(), "transform": NSNull(), "contents": NSNull(), "string": NSNull()]
+        }
+        toolTip = L("单击复制密码，%d 秒后自动清除", Int(PasswordVault.clearAfter))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func update(entry: PasswordVault.Entry, frame cardFrame: CGRect) {
+        self.entry = entry
+        let p = ClotheslinePasswordCard.pad
+        frame = NSRect(x: cardFrame.minX - p.left, y: cardFrame.minY - p.top,
+                       width: cardFrame.width + p.left + p.right, height: cardFrame.height + p.top + p.bottom)
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let style = controller?.style ?? .default
+        let ink = dark ? NSColor(calibratedWhite: 0.92, alpha: 1) : NSColor(calibratedWhite: 0.2, alpha: 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let w = cardFrame.width, h = cardFrame.height
+        body.bounds = CGRect(x: 0, y: 0, width: w, height: h)
+        body.anchorPoint = CGPoint(x: 0.5, y: 1)
+        body.position = CGPoint(x: p.left + w / 2, y: p.bottom + h)
+        body.backgroundColor = (dark ? NSColor(calibratedWhite: 0.22, alpha: 1)
+                                     : NSColor(calibratedRed: 1, green: 0.98, blue: 0.93, alpha: 1)).cgColor
+        body.cornerRadius = style.cornerRadius
+        body.transform = CATransform3DMakeRotation(restAngle, 0, 0, 1)
+        let iconSize = min(16, h * 0.28)
+        icon.frame = CGRect(x: (w - iconSize) / 2, y: h - iconSize - 15, width: iconSize, height: iconSize)
+        if let img = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: iconSize, weight: .semibold)
+                .applying(.init(paletteColors: [NSColor.systemOrange]))) {
+            icon.contents = img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        nameLayer.foregroundColor = ink.cgColor
+        nameLayer.string = entry.name
+        nameLayer.frame = CGRect(x: 4, y: h / 2 - 9, width: w - 8, height: 15)
+        dots.foregroundColor = ink.withAlphaComponent(0.6).cgColor
+        if revealWork == nil { dots.string = "••••••" }
+        dots.frame = CGRect(x: 4, y: 5, width: w - 8, height: 15)
+        ClotheslineCard.drawFastener(fastener, style: style, id: entry.id, pinned: true, cardSize: CGSize(width: w, height: h))
+        CATransaction.commit()
+    }
+
+    private var restAngle: CGFloat {
+        let h = entry.id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
+        return (CGFloat(h % 41) - 20) / 20 * (controller?.style ?? .default).maxTilt * .pi / 180
+    }
+
+    func swing(amplitude degrees: CGFloat) {
+        let r = restAngle, a = degrees * .pi / 180
+        let anim = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        anim.values = [r + a, r - a * 0.7, r + a * 0.45, r - a * 0.25, r + a * 0.1, r]
+        anim.duration = 0.9
+        anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        body.add(anim, forKey: "swing")
+    }
+
+    override func mouseUp(with e: NSEvent) {
+        guard controller?.isPreview != true else { return }
+        controller?.copyPassword(entry.id)
+        swing(amplitude: 4)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        line?.hidePreview()
+        let m = NSMenu()
+        func add(_ title: String, _ sel: Selector) {
+            let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+            i.target = self
+            m.addItem(i)
+        }
+        add(L("复制密码"), #selector(copyPassword))
+        add(L("显示密码 %d 秒", Int(ClotheslinePasswordCard.revealSeconds)), #selector(reveal))
+        add(L("编辑…"), #selector(edit))
+        add(L("从衣架上取下"), #selector(remove))
+        if let line {
+            m.delegate = line
+            m.autoenablesItems = false
+            m.addItem(.separator())
+            m.addItem(ClotheslineView.addPasswordItem(controller: controller, target: line))
+        }
+        return m
+    }
+
+    @objc private func copyPassword() { controller?.copyPassword(entry.id) }
+    @objc private func edit() { controller?.editPassword(entry.id) }
+    @objc private func remove() { controller?.removePassword(entry.id) }
+
+    @objc private func reveal() {
+        guard let pw = controller?.vault.password(entry.id) else { return }
+        revealWork?.cancel()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        dots.string = pw
+        CATransaction.commit()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.revealWork = nil
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            self.dots.string = "••••••"
+            CATransaction.commit()
+        }
+        revealWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + ClotheslinePasswordCard.revealSeconds, execute: w)
     }
 }
 
