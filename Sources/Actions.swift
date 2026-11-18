@@ -8,8 +8,15 @@ final class Actions {
 
     /// What 全部最小化 put away; 恢复全部 brings back exactly this — never windows that were
     /// already minimized, nor apps the user had hidden (⌘H) and left in the background.
+    /// Front → back, as they were stacked: 恢复全部 rebuilds that order (apps, and windows
+    /// within each app; macOS raises an app's windows together, so cross-app interleaving isn't kept).
     private var hiddenByMinimizeAll: NSRunningApplication?
-    private var minimizedByMinimizeAll: [AXUIElement] = []
+    private var minimizedByMinimizeAll: [(app: NSRunningApplication, windows: [AXUIElement])] = []
+    /// The app that was in front; activated last so it is key again.
+    private var frontBeforeMinimizeAll: NSRunningApplication?
+    /// Gap between steps while restoring: un-minimizing animates, and raising too fast
+    /// lets a later window's animation finish behind an earlier one.
+    static let restoreStepDelay: Double = 0.06
 
     /// When true, actions are logged instead of executed (used by --selftest).
     static var dryRun = false
@@ -232,12 +239,18 @@ final class Actions {
             }
 
         case "minimizeAll":
-            for running in effects.runningApplications where running.activationPolicy == .regular && !running.isHidden {
-                let app = Actions.axApp(running.processIdentifier)
-                for w in windows(of: app) where !isMinimized(w) {
-                    setMinimized(w, true)
-                    minimizedByMinimizeAll.append(w)
-                }
+            // Stacking order first (system window list is front → back), then minimize.
+            let order = effects.windowOrderPIDs()
+            func rank(_ a: NSRunningApplication) -> Int { order.firstIndex(of: a.processIdentifier) ?? Int.max }
+            let apps = effects.runningApplications
+                .filter { $0.activationPolicy == .regular && !$0.isHidden }
+                .enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+            frontBeforeMinimizeAll = effects.frontmostApplication
+            for running in apps {
+                let wins = windows(of: Actions.axApp(running.processIdentifier)).filter { !isMinimized($0) }  // AX: front → back
+                guard !wins.isEmpty else { continue }
+                minimizedByMinimizeAll.append((running, wins))
+                wins.forEach { setMinimized($0, true) }
             }
             // Windows that can't be minimized (full screen, panels) go away with the app hidden;
             // remember it so 恢复全部 can show it again (other apps the user hid stay hidden).
@@ -251,12 +264,36 @@ final class Actions {
                 hiddenByMinimizeAll = nil
                 effects.setHidden(app, false)
             }
-            let windows = minimizedByMinimizeAll
+            // Back → front: each app is brought forward after the ones that were behind it,
+            // its windows raised back → front; the app that was in front goes last.
+            let groups = minimizedByMinimizeAll
+            let front = frontBeforeMinimizeAll
             minimizedByMinimizeAll = []
-            for w in windows where isMinimized(w) {     // closed or restored by hand since: skip
-                setMinimized(w, false)
-                effects.axPerform(w, kAXRaiseAction as String)
+            frontBeforeMinimizeAll = nil
+            var steps: [() -> Void] = []
+            for g in groups.reversed() {
+                steps.append { [self] in
+                    let wins = g.windows.reversed().filter(isMinimized)   // closed or restored by hand since: skip
+                    guard !wins.isEmpty else { return }
+                    effects.axSet(Actions.axApp(g.app.processIdentifier), kAXFrontmostAttribute as String, kCFBooleanTrue)
+                    for w in wins {
+                        setMinimized(w, false)
+                        effects.axPerform(w, kAXRaiseAction as String)
+                    }
+                }
             }
+            if let front, groups.contains(where: { $0.app.processIdentifier == front.processIdentifier }) {
+                steps.append { [self] in
+                    effects.axSet(Actions.axApp(front.processIdentifier), kAXFrontmostAttribute as String, kCFBooleanTrue)
+                }
+            }
+            effects.log("restoreAll: \(groups.count) app(s), front \(front?.bundleIdentifier ?? "-")")
+            func run(_ i: Int) {
+                guard i < steps.count else { return }
+                steps[i]()
+                effects.after(Actions.restoreStepDelay) { run(i + 1) }
+            }
+            run(0)
 
         case "fullscreen":
             guard let app = frontAppElement(),
@@ -867,6 +904,8 @@ protocol ActionEffects: AnyObject {
     func axCopy(_ element: AXUIElement, _ attribute: String) -> CFTypeRef?
     @discardableResult func axSet(_ element: AXUIElement, _ attribute: String, _ value: CFTypeRef) -> AXError
     func axPerform(_ element: AXUIElement, _ action: String)
+    /// PIDs owning on-screen normal windows, front → back (each PID once).
+    func windowOrderPIDs() -> [pid_t]
 
     // Processes / scripts / URLs
     /// Launches `path`; with `wait` it blocks and returns stdout ("" otherwise).
@@ -1027,6 +1066,17 @@ final class SystemActionEffects: ActionEffects {
     }
 
     func terminateSelf() { DispatchQueue.main.async { NSApp.terminate(nil) } }
+
+    func windowOrderPIDs() -> [pid_t] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return [] }
+        var seen = Set<pid_t>(), out: [pid_t] = []
+        for w in list where (w[kCGWindowLayer as String] as? Int) == 0 {
+            guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, seen.insert(pid).inserted else { continue }
+            out.append(pid)
+        }
+        return out
+    }
 
     func after(_ seconds: Double, _ block: @escaping () -> Void) {
         // Same queue as the action itself, so follow-up steps never run on the tap thread.

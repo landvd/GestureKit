@@ -46,9 +46,15 @@ final class RecordingActionEffects: ActionEffects {
     func axCopy(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? { axHook?(element, attribute) }
     @discardableResult
     func axSet(_ element: AXUIElement, _ attribute: String, _ value: CFTypeRef) -> AXError {
-        calls.append(.axSet(attribute)); return .failure
+        calls.append(.axSet(attribute)); axLog.append((element, attribute)); return .failure
     }
-    func axPerform(_ element: AXUIElement, _ action: String) { calls.append(.axPerform(action)) }
+    func axPerform(_ element: AXUIElement, _ action: String) {
+        calls.append(.axPerform(action)); axLog.append((element, action))
+    }
+    /// Every AX write / action with its element, in order (for stacking-order checks).
+    private(set) var axLog: [(AXUIElement, String)] = []
+    var windowOrder: [pid_t] = []
+    func windowOrderPIDs() -> [pid_t] { windowOrder }
     @discardableResult
     func run(_ path: String, _ args: [String], wait: Bool) -> String {
         calls.append(.run(path, args, wait: wait))
@@ -247,6 +253,46 @@ extension SelfTest {
                 check("actions: 恢复全部 restores only what 全部最小化 put away",
                       before == 0 && minSets == 1 && restoreSets == 1 && sets() == 2,
                       "before \(before) min \(minSets) restore \(restoreSets) total \(sets())")
+            }
+        }
+
+        // MARK: 恢复全部 rebuilds the stacking order (back → front, the front app last)
+        do {
+            let regular = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isHidden }
+            if regular.count >= 2 {
+                let a = regular[0], b = regular[1]                       // b was in front of a
+                let appA = AXUIElementCreateApplication(a.processIdentifier), appB = AXUIElementCreateApplication(b.processIdentifier)
+                let a1 = AXUIElementCreateApplication(999_971), a2 = AXUIElementCreateApplication(999_972)
+                let b1 = AXUIElementCreateApplication(999_973)
+                let names: [(AXUIElement, String)] = [(appA, "A"), (appB, "B"), (a1, "a1"), (a2, "a2"), (b1, "b1")]
+                func name(_ e: AXUIElement) -> String { names.first { CFEqual($0.0, e) }?.1 ?? "?" }
+                var minimized: Set<String> = []
+                let fx = RecordingActionEffects()
+                fx.runningApps = [a, b]                                  // launch order ≠ stacking order
+                fx.windowOrder = [b.processIdentifier, a.processIdentifier]
+                fx.frontApp = b
+                fx.axHook = { el, attr in
+                    if attr == kAXWindowsAttribute as String {
+                        return (CFEqual(el, appA) ? [a1, a2] : CFEqual(el, appB) ? [b1] : []) as CFArray
+                    }
+                    if attr == kAXMinimizedAttribute as String { return minimized.contains(name(el)) as CFBoolean }
+                    return nil
+                }
+                let acts = Actions()
+                acts.effects = fx
+                func window(_ op: String) -> ActionSpec {
+                    ActionSpec(type: "window", keyCode: nil, modifiers: nil, label: nil, op: op, delta: nil)
+                }
+                acts.perform(window("minimizeAll"))
+                let minOrder = fx.axLog.filter { $0.1 == "AXMinimized" }.map { name($0.0) }
+                minimized = ["a1", "a2", "b1"]
+                let mark = fx.axLog.count
+                acts.perform(window("restoreAll"))
+                let steps = fx.axLog.dropFirst(mark).map { "\($0.1 == "AXFrontmost" ? "front" : $0.1 == "AXMinimized" ? "show" : "raise") \(name($0.0))" }
+                check("actions: 全部最小化 goes front → back", minOrder == ["b1", "a1", "a2"], "\(minOrder)")
+                check("actions: 恢复全部 restores back → front, the front app activated last",
+                      steps == ["front A", "show a2", "raise a2", "show a1", "raise a1",
+                                "front B", "show b1", "raise b1", "front B"], steps.joined(separator: ", "))
             }
         }
 
