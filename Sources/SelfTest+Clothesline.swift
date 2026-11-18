@@ -113,8 +113,22 @@ extension SelfTest {
                   L.panelWidth(screenWidth: 1920, count: 0) == 1152 && L.panelWidth(screenWidth: 1920, count: 40) == 1728)
             let zone = ClotheslineTrigger.zone(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080),
                                                visible: CGRect(x: 0, y: 0, width: 1920, height: 1055))
-            check("line: hover zone is the middle of the menu bar",
-                  zone == CGRect(x: 880, y: 1055, width: 160, height: 25), "\(zone)")
+            check("line: hover zone is the middle of the menu bar, 320 pt by default",
+                  zone == CGRect(x: 800, y: 1055, width: 320, height: 25), "\(zone)")
+            let scr = CGRect(x: 0, y: 0, width: 1920, height: 1080), vis = CGRect(x: 0, y: 0, width: 1920, height: 1055)
+            check("line: zone width follows the setting, centred",
+                  ClotheslineTrigger.zone(screen: scr, visible: vis, width: 600) == CGRect(x: 660, y: 1055, width: 600, height: 25))
+            check("line: zone never wider than 60% of the screen, never narrower than 160",
+                  ClotheslineTrigger.zone(screen: scr, visible: vis, width: 5000).width == 1152
+                    && ClotheslineTrigger.zone(screen: scr, visible: vis, width: 10).width == 160)
+            let gf = ClotheslineGlowView.frame(for: zone)
+            check("line: glow covers the zone and spills below it", gf.contains(zone) && gf.minY < zone.minY && gf.maxY == zone.maxY)
+            var gc = Config.defaultConfig
+            check("line: glow defaults to the accent colour; off draws nothing",
+                  ClotheslineGlow(config: nil) == .accent && ClotheslineGlow(config: "bogus") == .accent && ClotheslineGlow.off.color == nil)
+            gc.clotheslineZoneWidth = 480; gc.clotheslineGlow = "rope"
+            let gb = try? JSONDecoder().decode(Config.self, from: JSONEncoder().encode(gc))
+            check("line: zone width and glow survive a save", gb?.clotheslineZoneWidth == 480 && gb?.clotheslineGlow == "rope")
             let hidden = ClotheslineTrigger.zone(screen: CGRect(x: 1920, y: 0, width: 1920, height: 1080),
                                                  visible: CGRect(x: 1920, y: 0, width: 1920, height: 1080))
             check("line: auto-hidden menu bar still has a zone", hidden.height == 24 && hidden.midX == 2880)

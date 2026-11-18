@@ -815,6 +815,22 @@ struct PreferencesView: View {
                         ClotheslineStylePicker(model: model)
                             .disabled(model.config.clotheslineEnabled == false)
                             .opacity(model.config.clotheslineEnabled == false ? 0.5 : 1)
+                        Group {
+                            scrollSlider(L("触发宽度"), L("菜单栏正中多宽的范围内停 0.3 秒会展开衣架（点，最多屏幕宽的 60%）"),
+                                         \.clotheslineZoneWidth, ClotheslineTrigger.defaultWidth,
+                                         ClotheslineTrigger.widthRange, step: 40, format: "%.0f")
+                            HStack {
+                                Text(L("光晕：")).frame(width: 64, alignment: .leading)
+                                Picker("", selection: Binding(
+                                    get: { ClotheslineGlow(config: model.config.clotheslineGlow).rawValue },
+                                    set: { v in var c = model.config
+                                        c.clotheslineGlow = v == ClotheslineGlow.default.rawValue ? nil : v; model.save(c) })) {
+                                    ForEach(ClotheslineGlow.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                                }
+                                .pickerStyle(.segmented).labelsHidden().frame(width: 240)
+                            }
+                        }
+                        .disabled(model.config.clotheslineEnabled == false)
                         HStack {
                             Button(L("打开衣架文件夹")) { ClotheslineSettings.openFolder() }
                             Button(L("清空衣架…")) { ClotheslineSettings.clearAll() }

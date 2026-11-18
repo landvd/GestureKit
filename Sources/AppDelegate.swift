@@ -350,6 +350,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyClothesline(_ cfg: Config) {
         let on = cfg.clotheslineEnabled ?? true
         ClotheslineController.shared.style = ClotheslineStyle(config: cfg.clotheslineStyle)
+        ClotheslineController.shared.zoneWidth = CGFloat(cfg.clotheslineZoneWidth ?? ClotheslineTrigger.defaultWidth)
+        ClotheslineController.shared.glow = ClotheslineGlow(config: cfg.clotheslineGlow)
         ClotheslineController.shared.setEnabled(on)
         guard on != (clotheslineHotkey != nil) else { return }
         clotheslineHotkey?.unregister()

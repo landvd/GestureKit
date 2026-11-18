@@ -44,6 +44,12 @@ final class ClotheslineController: NSObject {
     var style: ClotheslineStyle = .default {
         didSet { if style != oldValue { lineView?.restyle() } }
     }
+    /// 触发区宽度（点）与光晕（设置里改）
+    var zoneWidth: CGFloat = CGFloat(ClotheslineTrigger.defaultWidth) {
+        didSet { if zoneWidth != oldValue, enabled { rebuildZones() } }
+    }
+    var glow: ClotheslineGlow = .default
+    private var glowPanel: NSPanel?
     /// 衣架右键选了样式：AppDelegate 写进配置（再经 applyClothesline 设回 style）
     var onStyleChange: ((ClotheslineStyle) -> Void)?
 
@@ -70,6 +76,8 @@ final class ClotheslineController: NSObject {
             monitors.forEach(NSEvent.removeMonitor)
             monitors.removeAll()
             NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
+            dwellWork?.cancel(); dwellWork = nil
+            glowPanel?.orderOut(nil)
             hide(animated: false)
         }
         Log.write("clothesline: \(on ? "on" : "off") (\(store.items.count) item(s))")
@@ -81,7 +89,9 @@ final class ClotheslineController: NSObject {
     }
 
     private func rebuildZones() {
-        zones = NSScreen.screens.map { (ClotheslineTrigger.zone(screen: $0.frame, visible: $0.visibleFrame), $0) }
+        zones = NSScreen.screens.map {
+            (ClotheslineTrigger.zone(screen: $0.frame, visible: $0.visibleFrame, width: zoneWidth), $0)
+        }
     }
 
     // MARK: - Public
@@ -232,20 +242,59 @@ final class ClotheslineController: NSObject {
             }
             return
         }
-        guard let (_, screen) = zones.first(where: { $0.0.contains(p) }) else {
+        guard let (zone, screen) = zones.first(where: { $0.0.contains(p) }) else {
             dwellWork?.cancel(); dwellWork = nil
+            hideGlow()
             return
         }
         guard dwellWork == nil, !CaptureController.shared.isActive else { return }
+        showGlow(zone)
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.dwellWork = nil
+            self.hideGlow()
             guard self.zones.contains(where: { $0.0.contains(NSEvent.mouseLocation) }) else { return }
             Log.write("clothesline: hover → show on screen \(NSScreen.screens.firstIndex(of: screen) ?? -1)")
             self.show(on: screen, dropping: nil)
         }
         dwellWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + ClotheslineTrigger.dwell, execute: w)
+    }
+
+    // MARK: - Glow
+
+    /// 触发区下方的光带：不接收点击，鼠标离开或衣架展开就淡出
+    private func showGlow(_ zone: CGRect) {
+        guard let color = glow.color else { return }
+        let p = glowPanel ?? {
+            let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+            p.level = .statusBar
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = false
+            p.ignoresMouseEvents = true
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            p.animationBehavior = .none
+            p.contentView = ClotheslineGlowView()
+            glowPanel = p
+            return p
+        }()
+        (p.contentView as? ClotheslineGlowView)?.color = color
+        p.setFrame(ClotheslineGlowView.frame(for: zone), display: true)
+        p.alphaValue = 0
+        p.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.12
+            p.animator().alphaValue = 1
+        }
+    }
+
+    private func hideGlow() {
+        guard let p = glowPanel, p.isVisible else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.15
+            p.animator().alphaValue = 0
+        }, completionHandler: { p.orderOut(nil) })
     }
 
     private func clickedElsewhere() {
@@ -277,6 +326,7 @@ final class ClotheslineController: NSObject {
     // MARK: - Show / hide
 
     private func show(on screen: NSScreen, dropping: String?) {
+        hideGlow()
         let panel = self.panel ?? makePanel()
         let width = ClotheslineLayout.panelWidth(screenWidth: screen.frame.width,
                                                  count: store.items.count + vault.entries.count)
@@ -334,6 +384,31 @@ final class ClotheslineController: NSObject {
         lineView = v
         panel = p
         return p
+    }
+}
+
+/// 光晕：上亮下透明的椭圆渐变，盖住触发区并往下溢出一点
+final class ClotheslineGlowView: NSView {
+    var color: NSColor = .controlAccentColor { didSet { needsDisplay = true } }
+    static let spill: CGFloat = 22
+    static let side: CGFloat = 24
+
+    static func frame(for zone: CGRect) -> CGRect {
+        CGRect(x: zone.minX - side, y: zone.minY - spill, width: zone.width + side * 2, height: zone.height + spill)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext,
+              let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                 colors: [color.withAlphaComponent(0.75).cgColor, color.withAlphaComponent(0).cgColor] as CFArray,
+                                 locations: [0, 1]) else { return }
+        // 椭圆：压扁一个圆形渐变（中心在顶边正中）
+        let b = bounds
+        ctx.saveGState()
+        ctx.translateBy(x: b.midX, y: b.maxY)
+        ctx.scaleBy(x: b.width / 2, y: b.height)
+        ctx.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+        ctx.restoreGState()
     }
 }
 

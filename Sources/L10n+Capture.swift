@@ -76,6 +76,12 @@ extension L10n {
         "复制密码": "Copy Password",
         "显示密码 %d 秒": "Show Password for %d s",
         "编辑…": "Edit…",
+        "系统强调色": "Accent Color",
+        "麻绳色": "Rope",
+        "不显示": "None",
+        "触发宽度": "Trigger width",
+        "菜单栏正中多宽的范围内停 0.3 秒会展开衣架（点，最多屏幕宽的 60%）": "How wide the middle of the menu bar is where resting 0.3 s opens the line (pt, at most 60% of the screen)",
+        "光晕：": "Glow:",
     ]
     // END-EN
 }

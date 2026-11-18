@@ -104,6 +104,10 @@ struct Config: Codable {
     var clotheslineEnabled: Bool?
     /// 衣架样式：wood（缺省）/ polaroid / binder / plastic / tape（ClotheslineStyle）
     var clotheslineStyle: String?
+    /// 衣架触发宽度（点，缺省 320；最多屏幕宽的 60%）
+    var clotheslineZoneWidth: Double?
+    /// 触发区光晕：accent（缺省，系统强调色）/ rope（麻绳色）/ off（ClotheslineGlow）
+    var clotheslineGlow: String?
     var rulesets: [String: Ruleset]
 
     static func loadOrCreate() -> Config {

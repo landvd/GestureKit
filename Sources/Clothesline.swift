@@ -248,14 +248,42 @@ enum ClotheslineLayout {
 /// 「鼠标停在菜单栏正中」的判定（纯逻辑）。
 enum ClotheslineTrigger {
 
-    static let zoneWidth: CGFloat = 160
+    static let defaultWidth: Double = 320
+    static let widthRange: ClosedRange<Double> = 160...1200
+    /// 再宽就盖到左边的 App 菜单和右边的状态栏图标了
+    static let maxScreenShare: CGFloat = 0.6
     static let dwell: TimeInterval = 0.3
     static let leaveDelay: TimeInterval = 0.7
 
     /// 一块屏幕顶端正中的热区（Cocoa 坐标）。菜单栏隐藏时按 24pt 高算。
-    static func zone(screen: CGRect, visible: CGRect) -> CGRect {
+    static func zone(screen: CGRect, visible: CGRect, width: CGFloat = CGFloat(defaultWidth)) -> CGRect {
         let bar = max(screen.maxY - visible.maxY, 24)
-        return CGRect(x: screen.midX - zoneWidth / 2, y: screen.maxY - bar, width: zoneWidth, height: bar)
+        let w = min(max(width, CGFloat(widthRange.lowerBound)), screen.width * maxScreenShare)
+        return CGRect(x: screen.midX - w / 2, y: screen.maxY - bar, width: w, height: bar)
+    }
+}
+
+/// 鼠标进入触发区时菜单栏下的光晕颜色；配置里存 rawValue。
+enum ClotheslineGlow: String, CaseIterable {
+    case accent, rope, off
+    static let `default` = ClotheslineGlow.accent
+
+    init(config: String?) { self = ClotheslineGlow(rawValue: config ?? "") ?? .default }
+
+    var title: String {
+        switch self {
+        case .accent: return L("系统强调色")
+        case .rope:   return L("麻绳色")
+        case .off:    return L("不显示")
+        }
+    }
+
+    var color: NSColor? {
+        switch self {
+        case .accent: return .controlAccentColor
+        case .rope:   return NSColor(calibratedRed: 0.75, green: 0.54, blue: 0.36, alpha: 1)
+        case .off:    return nil
+        }
     }
 }
 
