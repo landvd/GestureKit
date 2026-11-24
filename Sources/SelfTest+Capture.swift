@@ -146,6 +146,26 @@ extension SelfTest {
                   cropped?.width == 20 && cropped?.height == 10)
             check("capture: an empty selection crops nothing", Capture.crop(f, rect: CGRect(x: 5, y: 2, width: 0, height: 5)) == nil)
 
+            // 跑马灯：白色虚线叠在选框上，一直往前走
+            let ov = CaptureOverlayView(frozen: Capture.Frozen(displayID: 1, image: img, cgBounds: CGRect(x: 0, y: 0, width: 200, height: 100),
+                                                               cocoaFrame: NSRect(x: 0, y: 0, width: 200, height: 100), scale: 2),
+                                        windows: [], controller: CaptureController.shared)
+            let march = ov.antsLayer.animation(forKey: "march") as? CABasicAnimation
+            check("capture: selection border has marching ants",
+                  ov.antsLayer.lineDashPattern == CaptureOverlayView.antsDash && march?.keyPath == "lineDashPhase"
+                    && march?.repeatCount == .infinity && (march?.toValue as? Double) == -10)
+            let savedAccent = CaptureOverlayView.accent
+            CaptureOverlayView.setBorderColor(hex: "#FF2D55")
+            let custom = GestureTrail.hex(CaptureOverlayView.accent)
+            CaptureOverlayView.setBorderColor(hex: "bogus")
+            let fallback = GestureTrail.hex(CaptureOverlayView.accent)
+            CaptureOverlayView.accent = savedAccent
+            check("capture: selection colour follows the setting, bad / missing → bright green",
+                  custom == "#FF2D55" && fallback == CaptureOverlayView.defaultBorderHex, "\(custom) \(fallback)")
+            var bc = Config.defaultConfig; bc.captureBorderColor = "#FF2D55"
+            check("capture: selection colour survives a save",
+                  (try? JSONDecoder().decode(Config.self, from: JSONEncoder().encode(bc)))?.captureBorderColor == "#FF2D55")
+
             var comps = DateComponents(); comps.year = 2026; comps.month = 11; comps.day = 10
             comps.hour = 18; comps.minute = 30; comps.second = 5
             let date = Calendar.current.date(from: comps)!

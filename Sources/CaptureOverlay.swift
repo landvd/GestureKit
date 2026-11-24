@@ -140,11 +140,22 @@ final class CaptureOverlayView: NSView {
     private let imageLayer = CALayer()
     private let dimLayer = CAShapeLayer()
     private let borderLayer = CAShapeLayer()
+    /// 跑马灯：白色虚线叠在绿框上，虚线一直往前走
+    let antsLayer = CAShapeLayer()
+    static let antsDash: [NSNumber] = [6, 4]
+    /// 走完一个虚线周期（10 点）的秒数
+    static let antsPeriod: CFTimeInterval = 0.5
     private let handleLayer = CAShapeLayer()
     private let sizeLabel = NSTextField(labelWithString: "")
     private let toolbar = NSView()
 
-    private static let accent = NSColor.systemGreen
+    static let defaultBorderHex = "#30D158"
+    /// 选框 / 控制点 / ✓ 的颜色（设置里选，AppDelegate 设进来）
+    static var accent = GestureTrail.color(hex: defaultBorderHex)!
+    static func setBorderColor(hex: String?) {
+        accent = hex.flatMap(GestureTrail.color(hex:)) ?? GestureTrail.color(hex: defaultBorderHex)!
+    }
+    static let borderWidth: CGFloat = 2.5
     private static let buttonSize = NSSize(width: 34, height: 30)
 
     init(frozen: Capture.Frozen, windows: [CGRect], controller: CaptureController) {
@@ -174,11 +185,27 @@ final class CaptureOverlayView: NSView {
         dimLayer.fillRule = .evenOdd
         borderLayer.fillColor = nil
         borderLayer.strokeColor = CaptureOverlayView.accent.cgColor
-        borderLayer.lineWidth = 1.5
+        borderLayer.lineWidth = CaptureOverlayView.borderWidth
+        // 同色外发光，深色背景上也显眼
+        borderLayer.shadowColor = CaptureOverlayView.accent.cgColor
+        borderLayer.shadowOpacity = 0.9
+        borderLayer.shadowRadius = 4
+        borderLayer.shadowOffset = .zero
+        antsLayer.fillColor = nil
+        antsLayer.strokeColor = NSColor.white.cgColor
+        antsLayer.lineWidth = CaptureOverlayView.borderWidth
+        antsLayer.lineDashPattern = CaptureOverlayView.antsDash
+        let march = CABasicAnimation(keyPath: "lineDashPhase")
+        march.fromValue = 0
+        march.toValue = -CaptureOverlayView.antsDash.reduce(0) { $0 + $1.doubleValue }   // 负值 = 顺时针往前走
+        march.duration = CaptureOverlayView.antsPeriod
+        march.repeatCount = .infinity
+        march.isRemovedOnCompletion = false
+        antsLayer.add(march, forKey: "march")
         handleLayer.fillColor = CaptureOverlayView.accent.cgColor
         handleLayer.strokeColor = NSColor.white.cgColor
         handleLayer.lineWidth = 1
-        for l in [imageLayer, dimLayer, borderLayer, handleLayer] as [CALayer] {
+        for l in [imageLayer, dimLayer, borderLayer, antsLayer, handleLayer] as [CALayer] {
             l.actions = ["position": NSNull(), "bounds": NSNull(), "path": NSNull(), "contents": NSNull()]
             root.addSublayer(l)
         }
@@ -244,8 +271,11 @@ final class CaptureOverlayView: NSView {
         dimLayer.path = dim
         dimLayer.frame = bounds
         borderLayer.frame = bounds
+        antsLayer.frame = bounds
         handleLayer.frame = bounds
-        borderLayer.path = hole.map { CGPath(rect: cocoa($0).insetBy(dx: 0.75, dy: 0.75), transform: nil) }
+        let inset = CaptureOverlayView.borderWidth / 2
+        borderLayer.path = hole.map { CGPath(rect: cocoa($0).insetBy(dx: inset, dy: inset), transform: nil) }
+        antsLayer.path = borderLayer.path
 
         let showHandles = sel.rect != nil && sel.phase != .idle && !isDrawing
         if showHandles, let r = sel.rect {

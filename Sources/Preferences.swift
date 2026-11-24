@@ -807,6 +807,21 @@ struct PreferencesView: View {
                         }
                         Text(L("*拖框选区域，或单击选中整个窗口；松手后可调整\n*双击框内 / ✓：复制并挂到衣架　回车：只复制　⌘S：存到桌面　P：钉在屏幕上　T：识别文字　Esc：取消\n*也可以把「截图（可调整选框）」动作绑到手势上；需要「屏幕录制」权限"))
                             .font(.system(size: 10)).foregroundColor(UI.secondary)
+                        HStack {
+                            Text(L("选框颜色："))
+                            ColorPicker("", selection: Binding(
+                                get: { Color(GestureTrail.color(hex: model.config.captureBorderColor ?? CaptureOverlayView.defaultBorderHex)
+                                             ?? .systemGreen) },
+                                set: { c in var cfg = model.config
+                                    let hex = GestureTrail.hex(NSColor(c))
+                                    cfg.captureBorderColor = hex == CaptureOverlayView.defaultBorderHex ? nil : hex
+                                    model.save(cfg) }),
+                                supportsOpacity: false)
+                                .labelsHidden()
+                            if model.config.captureBorderColor != nil {
+                                Button(L("恢复默认")) { var c = model.config; c.captureBorderColor = nil; model.save(c) }
+                            }
+                        }
                         Toggle(L("截图衣架"), isOn: Binding(
                             get: { model.config.clotheslineEnabled ?? true },
                             set: { v in var c = model.config; c.clotheslineEnabled = v ? nil : false; model.save(c) }))

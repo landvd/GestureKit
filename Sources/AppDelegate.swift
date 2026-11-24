@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyMenuBarIcon(cfg)
             self?.applyCaptureHotkey(cfg)
             self?.applyClothesline(cfg)
+            CaptureOverlayView.setBorderColor(hex: cfg.captureBorderColor)
         }
         m.onCaptureRecording = { [weak self] _ in
             guard let self else { return }
@@ -235,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ClotheslineController.shared.demoOnMainScreen = true
         }
         applyClothesline(config)
+        CaptureOverlayView.setBorderColor(hex: config.captureBorderColor)
         TextRecognition.warmUp()
         if let i = CommandLine.arguments.firstIndex(of: "--clothesline-demo"), i + 1 < CommandLine.arguments.count,
            let st = ClotheslineStyle(rawValue: CommandLine.arguments[i + 1]) {
