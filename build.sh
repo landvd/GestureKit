@@ -18,7 +18,7 @@ echo "==> 文案检查（所有 L(\"…\") 都有英文）"
 scripts/check-l10n.sh
 
 echo "==> 编译"
-swiftc -O -wmo -o "$BIN" Sources/*.swift   # 整模块优化：编译快约 40%，二进制更小
+swiftc -O -wmo -target arm64-apple-macos27.0 -o "$BIN" Sources/*.swift   # 整模块优化：编译快约 40%，二进制更小；最低系统与 Info.plist 一致（27.0）
 
 echo "==> 自检"
 "$BIN" --selftest

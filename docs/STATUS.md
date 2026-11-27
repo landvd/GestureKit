@@ -76,5 +76,5 @@
 3. `--perf` 里潦草笔画「上下 ↑↓」只有 70%（失败时为「未识别」，不会误触）；如真实记录里也常认不出，可加变形模板。
 4. 设置窗口切页仍有 30–50ms 的 SwiftUI 布局开销（只影响窗口，不影响光标）。
 4.5 工具链（2026-11-10，Xcode 27.2 / Swift 6.4.2）：build.sh 改为整模块优化 `-wmo`（编译 55→33 秒，二进制 −7%），清掉全部弃用警告。
-   只支持 macOS 27+（自用，不考虑旧系统）：Info.plist 的 `LSMinimumSystemVersion` 为 27.0（裸 `swiftc` 按本机系统编译，二进制 `minos` 跟随本机），可直接用新 API。
+   只支持 macOS 27+（自用，不考虑旧系统）：Info.plist 的 `LSMinimumSystemVersion` 与 build.sh 的 `-target arm64-apple-macos27.0` 都是 27.0（二进制 `minos 27.0`，只编 Apple 芯片），可直接用 27.0 的 API；用到 27.0 之后的新 API 要加 `if #available`。
 5. 用户偏好：先讨论再修改、精简优先、不加回已移除功能；回复用中文。
