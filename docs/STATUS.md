@@ -1,8 +1,9 @@
-# 项目状态与交接（v0.3.0）
+# 项目状态与交接（v0.4.0）
 
 > 更新时间：2026-10-30 · 代码 `Sources/`（38 个文件，约 1.01 万行）· 自检 `--selftest` 全绿
 > 仓库：https://github.com/landvd/GestureKit（公开；原版截图与逆向资料只在本机，见 `.gitignore`）
-> 已安装：`/Applications/GestureKit.app` 0.3.0，与仓库 main 一致
+> 已安装：`/Applications/GestureKit.app` 0.4.0，与仓库 main 一致
+> 给别人用：`scripts/make-dmg.sh` → `dist/GestureKit-<版本>.dmg`（App + 应用程序快捷方式 + `packaging/安装与使用说明.html`；自签名未公证，对方首次打开要在「隐私与安全性」点「仍要打开」）
 
 ## 1. 现在有什么
 

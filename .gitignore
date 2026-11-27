@@ -3,3 +3,4 @@ GestureKit.app/
 build-icon/
 backups/
 .DS_Store
+dist/

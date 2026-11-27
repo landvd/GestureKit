@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GestureKit 安装与使用说明</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f1f1f; --muted: #6b6b6b; --line: #e6e2da;
+    --card: #ffffff; --accent: #2f9e5b; --warn-bg: #fff6e5; --warn: #9a5b00;
+    --code-bg: #f1eee8; --key-bg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --fg: #ececec; --muted: #a0a0a0; --line: #3a3a3c;
+      --card: #242426; --accent: #4cd07d; --warn-bg: #3a2f1a; --warn: #f0b45a;
+      --code-bg: #2f2f31; --key-bg: #3a3a3c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.7 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 44px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  p, li { margin: 6px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  a { color: var(--accent); }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+  nav ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  @media (max-width: 600px) { nav ol { columns: 1; } }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; background: var(--card); }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; }
+  td.g { font-size: 20px; text-align: center; width: 70px; white-space: nowrap; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font: 13px ui-monospace, Menlo, monospace; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  kbd {
+    display: inline-block; min-width: 1.6em; padding: 0 6px; text-align: center;
+    background: var(--key-bg); border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 5px; font: 13px -apple-system, sans-serif;
+  }
+  .note, .warn { border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  .note { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); }
+  .warn { background: var(--warn-bg); border-left: 4px solid var(--warn); }
+  .warn strong { color: var(--warn); }
+  ol.steps > li { margin: 10px 0; }
+  .path { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>GestureKit 安装与使用说明</h1>
+<p class="sub">版本 0.4.0 · macOS 菜单栏鼠标手势工具 · 适用于 macOS 27.0 及以上（Apple 芯片）</p>
+
+<nav>
+<strong>目录</strong>
+<ol>
+  <li><a href="#about">它能做什么</a></li>
+  <li><a href="#req">使用前须知</a></li>
+  <li><a href="#install">安装</a></li>
+  <li><a href="#perm">授权（必须）</a></li>
+  <li><a href="#start">五分钟上手</a></li>
+  <li><a href="#gesture">鼠标手势</a></li>
+  <li><a href="#rules">自定义手势规则</a></li>
+  <li><a href="#history">手势记录与学习</a></li>
+  <li><a href="#corner">边角滚轮：音量 / 亮度</a></li>
+  <li><a href="#scroll">平滑滚动</a></li>
+  <li><a href="#shot">截图</a></li>
+  <li><a href="#line">截图衣架</a></li>
+  <li><a href="#pw">常用密码卡</a></li>
+  <li><a href="#pin">钉图与识别文字</a></li>
+  <li><a href="#safari">Safari 拖链接</a></li>
+  <li><a href="#settings">设置一览</a></li>
+  <li><a href="#faq">常见问题</a></li>
+  <li><a href="#uninstall">卸载</a></li>
+  <li><a href="#privacy">隐私说明</a></li>
+</ol>
+</nav>
+
+<h2 id="about">1. 它能做什么</h2>
+<ul>
+  <li><strong>鼠标手势</strong>：按住鼠标右键画一笔（比如向左一划），就能执行后退、刷新、最小化、退出 App 等动作，可按 App 单独设置。</li>
+  <li><strong>边角滚轮</strong>：鼠标移到屏幕右上角滚动滚轮调音量，左下角调外接显示器亮度。</li>
+  <li><strong>平滑滚动</strong>：让普通鼠标滚轮滚起来像触控板一样顺滑。</li>
+  <li><strong>截图</strong>：<kbd>⌃</kbd><kbd>⌘</kbd><kbd>A</kbd> 框选截图，可调整选框、钉在屏幕上、识别文字。</li>
+  <li><strong>截图衣架</strong>：截过的图挂在菜单栏下的“衣架”上，随时点一下复制、拖进聊天窗口。</li>
+  <li><strong>常用密码卡</strong>：把常用密码挂在衣架上，点一下复制，30 秒后自动从剪贴板清除。</li>
+</ul>
+<p>它常驻在屏幕右上角的<strong>菜单栏</strong>里（没有 Dock 图标），不联网、不收集任何数据。</p>
+
+<h2 id="req">2. 使用前须知</h2>
+<ul>
+  <li><strong>系统</strong>：macOS 27.0 或更新，Apple 芯片的 Mac（MacBook Neo、macOS 27.2 完全可用）。</li>
+  <li><strong>鼠标</strong>：鼠标手势、边角滚轮、平滑滚动都需要<strong>外接鼠标</strong>（有右键和滚轮的普通鼠标）。只用触控板的话，<strong>截图、衣架、常用密码</strong>照样可以用。</li>
+  <li><strong>亮度</strong>：左下角调亮度只对<strong>外接显示器</strong>有效，不会改 MacBook 自带屏幕的亮度。</li>
+  <li><strong>这个 App 没有经过 Apple 公证</strong>（个人制作，没有付费开发者账号），所以第一次打开时 macOS 会拦一下，按下面「安装」第 4 步放行一次就好。</li>
+</ul>
+
+<h2 id="install">3. 安装</h2>
+<ol class="steps">
+  <li>双击 <code>GestureKit-0.4.0.dmg</code>，打开安装盘。</li>
+  <li>把窗口里的 <strong>GestureKit</strong> 图标拖到旁边的 <strong>Applications（应用程序）</strong> 文件夹上。<br>
+      <span class="sub">一定要放进「应用程序」文件夹再打开，不要直接在安装盘里运行，否则权限会出问题。</span></li>
+  <li>打开「访达 → 应用程序」，双击 <strong>GestureKit</strong>。</li>
+  <li>macOS 会提示“无法验证开发者”或“Apple 无法检查其是否包含恶意软件”，点<strong>完成</strong>（不要点“移到废纸篓”）。然后：
+    <ol>
+      <li>打开 <span class="path">系统设置 → 隐私与安全性</span>，滚到最下面。</li>
+      <li>在「安全性」一栏会看到“已阻止 GestureKit 以保护 Mac”，点右边的<strong>仍要打开</strong>。</li>
+      <li>输入开机密码（或用触控 ID）确认，再在弹窗里点<strong>打开</strong>。</li>
+    </ol>
+    这一步只需要做一次。</li>
+  <li>屏幕右上角菜单栏出现 GestureKit 的图标，同时弹出「权限向导」窗口，说明安装成功，继续下一节授权。</li>
+</ol>
+<div class="note">
+  <strong>如果第 4 步找不到「仍要打开」按钮</strong>：先再双击一次 GestureKit，让系统重新拦截，然后马上去「隐私与安全性」里看。<br>
+  也可以用终端一次性放行（打开「应用程序 → 实用工具 → 终端」，粘贴下面这行后回车）：
+  <pre>xattr -dr com.apple.quarantine /Applications/GestureKit.app</pre>
+  然后再双击打开 GestureKit。
+</div>
+
+<h2 id="perm">4. 授权（必须）</h2>
+<p>macOS 要求你亲自同意，GestureKit 才能读到鼠标操作、截屏等。按需授权以下几项：</p>
+<table>
+  <tr><th>权限</th><th>什么时候需要</th><th>怎么开</th></tr>
+  <tr><td><strong>辅助功能</strong></td><td>必须。没有它所有手势都不生效。</td>
+      <td>第一次打开时会自动弹出「权限向导」：点<strong>打开系统设置</strong> → 在<span class="path">隐私与安全性 → 辅助功能</span>列表里打开 GestureKit 的开关 → 向导会自动检测并关闭。</td></tr>
+  <tr><td><strong>屏幕与系统录音</strong></td><td>用截图功能时需要。</td>
+      <td>第一次按 <kbd>⌃</kbd><kbd>⌘</kbd><kbd>A</kbd> 时系统会提示，去<span class="path">隐私与安全性 → 屏幕与系统录音</span>打开 GestureKit。打开后如果还截不了图，<strong>退出 GestureKit 再重新打开</strong>一次。</td></tr>
+  <tr><td><strong>自动化</strong></td><td>只在用「Safari 拖链接」时需要。</td>
+      <td>第一次用时会弹窗询问“GestureKit 想控制 Safari”，点<strong>允许</strong>。</td></tr>
+  <tr><td><strong>钥匙串</strong></td><td>只在用「常用密码卡」时可能询问。</td>
+      <td>弹窗问是否允许 GestureKit 访问钥匙串时，输入开机密码后点<strong>始终允许</strong>。</td></tr>
+</table>
+<div class="note">权限向导关掉了也没关系：随时点菜单栏图标 → <strong>授予辅助功能权限…</strong> 可以重新打开。</div>
+
+<h2 id="start">5. 五分钟上手</h2>
+<ol class="steps">
+  <li><strong>先选手势按键</strong>（推荐）：菜单栏图标 → <strong>偏好设置…</strong> → <strong>通用设置</strong> → 「鼠标手势」卡片里，把<strong>画手势时按住</strong>改成<strong>右键</strong>。
+      <br><span class="sub">默认是「左右双键」（先按住左键再按右键）。改成「右键」后：按住右键画一笔就是手势，只是单击右键时右键菜单照常弹出。</span></li>
+  <li><strong>试第一个手势</strong>：打开 Safari 随便进几个网页，按住右键<strong>向左划</strong>一下再松开 → 后退；<strong>向右划</strong> → 前进。画的时候屏幕上会显示轨迹，松开后屏幕中间会提示执行了什么。</li>
+  <li><strong>试截图</strong>：按 <kbd>⌃</kbd><kbd>⌘</kbd><kbd>A</kbd>，拖一个框，双击框内 → 图已复制到剪贴板，同时挂到了衣架上。</li>
+  <li><strong>打开衣架</strong>：把鼠标移到屏幕最上方菜单栏的正中间，停一下（会看到一道光晕）→ 衣架展开。或者按 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>T</kbd>。</li>
+  <li><strong>调音量</strong>：把鼠标移到屏幕右上角，滚动滚轮。</li>
+</ol>
+
+<h2 id="gesture">6. 鼠标手势</h2>
+<h3>怎么画</h3>
+<ul>
+  <li>按住右键（或左右双键，见上一节）不放，拖动鼠标画出形状，<strong>松开</strong>即执行。</li>
+  <li>画得太短（不到约 24 个点）不算手势；只单击右键不画，右键菜单照常弹出。</li>
+  <li>画到一半想放弃：画个乱七八糟的形状再松开，认不出就不会执行任何动作。</li>
+</ul>
+<h3>默认手势</h3>
+<table>
+  <tr><th>手势</th><th>名称</th><th>默认动作</th></tr>
+  <tr><td class="g">←</td><td>向左</td><td>后退（<kbd>⌘</kbd><kbd>[</kbd>）</td></tr>
+  <tr><td class="g">→</td><td>向右</td><td>前进（<kbd>⌘</kbd><kbd>]</kbd>）</td></tr>
+  <tr><td class="g">↑↓</td><td>上下（向上再折回向下）</td><td>刷新（<kbd>⌘</kbd><kbd>R</kbd>）</td></tr>
+  <tr><td class="g">↘</td><td>右下斜线</td><td>最小化当前窗口</td></tr>
+  <tr><td class="g">↖</td><td>左上斜线</td><td>恢复一个最小化的窗口（优先当前 App 的）</td></tr>
+  <tr><td class="g">&gt;</td><td>大于号</td><td>全部最小化（把所有打开的窗口收起来）</td></tr>
+  <tr><td class="g">↗</td><td>右上斜线</td><td>恢复全部（把「全部最小化」收起的窗口按原来的前后顺序放回来）</td></tr>
+  <tr><td class="g">&lt;</td><td>小于号</td><td>退出当前 App</td></tr>
+  <tr><td class="g">↙</td><td>左下斜线</td><td>退出全屏（<kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd>）</td></tr>
+</table>
+<p>还可以自己给这些手势配动作：↑、↓、以及四种折线 <strong>↑← ↑→ ↓← ↓→</strong>（先向一个方向画，再拐直角），还有<strong>自定义绘图</strong>（你自己画一个图形当手势）。</p>
+<div class="warn"><strong>注意：</strong>「&lt;」会退出当前 App，为了防止误触，它需要画得比较标准才会执行。没执行时屏幕上会提示“把握不足”。</div>
+
+<h2 id="rules">7. 自定义手势规则</h2>
+<ol class="steps">
+  <li>菜单栏图标 → <strong>偏好设置…</strong> → <strong>普通鼠标</strong>。</li>
+  <li>左侧选<strong>所有应用程序</strong>（全局规则）或某个具体 App（只在这个 App 里生效，优先于全局规则）。想给新 App 单独设置，点<strong>添加应用程序…</strong>。</li>
+  <li>点左下角 <strong>+</strong>（添加规则）：选一个手势，再选动作。动作可以是 115 个预设之一（窗口、媒体、系统、浏览器标签等），也可以是：
+    <ul>
+      <li><strong>快捷键</strong>：录一个组合键，画手势时就按下它；</li>
+      <li><strong>打开 App / 打开网址 / 输入文字 / 运行快捷指令</strong>。</li>
+    </ul></li>
+  <li>可以给规则写<strong>备注</strong>，执行时屏幕上显示备注而不是动作名。</li>
+  <li>双击规则可以修改；取消规则前面的勾可以临时停用；选中后点左下角 <strong>−</strong> 删除。</li>
+</ol>
+<p><strong>黑名单</strong>：在「黑名单」页加进去的 App 里，GestureKit 完全不工作（比如玩游戏时）。</p>
+<p><strong>导入 / 导出</strong>：「规则管理」页可以把规则导出成 <code>.json</code> 文件发给别人，或导入别人的规则（可选合并或覆盖，导入前自动备份）。</p>
+
+<h2 id="history">8. 手势记录与学习</h2>
+<p>「手势记录」页保存最近 200 次手势：画了什么、认成了什么、执行了什么。</p>
+<ul>
+  <li>认对了点 👍；认错了点 👎，然后告诉它：
+    <ul>
+      <li><strong>我想画的是 X</strong>：这一笔会存成 X 的个人样本，以后你这样画就直接认成 X；</li>
+      <li><strong>不该触发任何动作</strong>：以后类似的画法不再触发。</li>
+    </ul></li>
+  <li>用得越多、评价越多，就越适应你自己的画法。</li>
+</ul>
+
+<h2 id="corner">9. 边角滚轮：音量 / 亮度</h2>
+<table>
+  <tr><th>位置</th><th>滚轮向上</th><th>滚轮向下</th></tr>
+  <tr><td>屏幕<strong>右上角</strong></td><td>音量调高</td><td>音量调低</td></tr>
+  <tr><td>屏幕<strong>左下角</strong></td><td>外接显示器调亮</td><td>外接显示器调暗</td></tr>
+</table>
+<p>在「边角触发」页可以改每个角的动作，以及<strong>音量每次调节</strong>多少（2%–20%）。</p>
+
+<h2 id="scroll">10. 平滑滚动</h2>
+<p>默认开启，只对普通鼠标滚轮生效，触控板不受影响。按住 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>⇧</kbd> 任意一个键时、在黑名单 App 里、在屏幕边角时不生效。</p>
+<p>在「通用设置 → 滚动」可以关掉，或调三项手感：<strong>最短步长</strong>（单次滚多远）、<strong>速度增益</strong>（滚得快时放大多少）、<strong>持续时间</strong>（滑行多久）。</p>
+
+<h2 id="shot">11. 截图</h2>
+<p>按 <kbd>⌃</kbd><kbd>⌘</kbd><kbd>A</kbd>（可在「通用设置 → 截图」改成别的组合键），屏幕会定格并变暗：</p>
+<ul>
+  <li><strong>拖一个框</strong>选区域；或者<strong>直接单击</strong>，选中鼠标下面的整个窗口。</li>
+  <li>选好后可以拖动框内移动位置、拖 8 个小圆点调整大小；方向键微调（按住 <kbd>⇧</kbd> 一次 10 点，按住 <kbd>⌥</kbd> 改大小）。</li>
+</ul>
+<table>
+  <tr><th>操作</th><th>效果</th></tr>
+  <tr><td>双击框内 / 工具条 ✓</td><td>复制到剪贴板，并挂到衣架上</td></tr>
+  <tr><td><kbd>Return</kbd> 回车</td><td>只复制，不挂衣架</td></tr>
+  <tr><td><kbd>⌘</kbd><kbd>S</kbd></td><td>存到桌面（同时复制）</td></tr>
+  <tr><td><kbd>P</kbd> / 工具条图钉</td><td>钉在屏幕上（见第 14 节）</td></tr>
+  <tr><td><kbd>T</kbd> / 工具条识别图标</td><td>识别框里的文字并复制</td></tr>
+  <tr><td><kbd>Esc</kbd> / 右键</td><td>取消</td></tr>
+</table>
+<p>选框边上的颜色可在「通用设置 → 截图 → 选框颜色」里换。</p>
+<div class="warn"><strong>和微信冲突：</strong>微信的截图快捷键默认也是 <kbd>⌃</kbd><kbd>⌘</kbd><kbd>A</kbd>。两个都开着时，只有一个能用，设置页会提示“已被其他 App 占用”。改掉其中一个的快捷键即可。</div>
+
+<h2 id="line">12. 截图衣架</h2>
+<p>截过的图像晾衣服一样挂在菜单栏下面的一根绳子上。</p>
+<ul>
+  <li><strong>打开</strong>：鼠标移到菜单栏正中间停一下（进入范围时会看到一道光晕），或按 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>T</kbd>。鼠标离开或点别处自动收起。</li>
+  <li><strong>单击</strong>一张：复制；<strong>双击</strong>：用「预览」打开；<strong>拖出去</strong>：直接拖进微信、邮件或文件夹；<strong>鼠标停在上面</strong>：放大预览。</li>
+  <li><strong>右键</strong>一张：存到桌面、钉在屏幕上、识别文字、固定、从衣架上取下。</li>
+  <li><strong>固定</strong>的图挂在最左边，夹子变成深灰色，不会被新图挤掉。</li>
+  <li>最多挂最近 20 张，重启电脑后还在。右键「清空衣架（保留固定的）」一键清空，5 秒内可以点「撤销」。</li>
+  <li>右键「衣架样式」有 5 种外观：木夹麻绳、拍立得、长尾夹钢丝、彩色塑料夹、和纸胶带。</li>
+</ul>
+<p>在「通用设置 → 截图」里还可以调：<strong>触发宽度</strong>（菜单栏正中多宽的范围算触发区）、<strong>光晕</strong>颜色（系统强调色 / 麻绳色 / 不显示）、关掉衣架、打开衣架文件夹。</p>
+
+<h2 id="pw">13. 常用密码卡</h2>
+<p>适合经常要输入、但又不想每次翻找的密码。</p>
+<ol class="steps">
+  <li>在衣架空白处<strong>右键 → 添加常用密码…</strong>，填一个名称（比如“公司邮箱”）和密码。最多 5 张。</li>
+  <li>衣架最左边会挂上一张带小锁的米色卡片，只显示名称和 <code>••••••</code>。</li>
+  <li><strong>单击</strong>卡片 = 复制密码，然后到登录框里 <kbd>⌘</kbd><kbd>V</kbd> 粘贴。</li>
+  <li><strong>30 秒后</strong>剪贴板里的密码会自动清掉（如果期间你复制了别的东西，就不会动它）。</li>
+  <li><strong>右键</strong>卡片：显示密码 3 秒、编辑、从衣架上取下（取下会把密码一起删除）。</li>
+</ol>
+<div class="note">密码只保存在这台 Mac 的<strong>钥匙串</strong>里，不会出现在设置文件、导出的规则或日志中；剪贴板历史工具（如 Raycast、Paste）也会自动跳过它。</div>
+
+<h2 id="pin">14. 钉图与识别文字</h2>
+<ul>
+  <li><strong>钉图</strong>：截图时按 <kbd>P</kbd>，或衣架上右键「钉在屏幕上」，图片会浮在所有窗口最上面，方便对照着看。
+    <ul>
+      <li>拖动移动位置，滚轮缩放（25%–400%）；</li>
+      <li>双击、<kbd>Esc</kbd>、<kbd>⌘</kbd><kbd>W</kbd> 或点 ✕ 关闭；<kbd>⌘</kbd><kbd>C</kbd> 复制；右键可识别文字、恢复原始大小。</li>
+    </ul></li>
+  <li><strong>识别文字</strong>：截图时按 <kbd>T</kbd>，或在衣架 / 钉图上右键「识别文字」，框里的文字（中英文）会被复制到剪贴板。完全在本机识别，不联网。
+    <br><span class="sub">第一次使用时系统要准备识别模型，可能要等半分钟左右，之后就很快了。</span></li>
+</ul>
+
+<h2 id="safari">15. Safari 拖链接</h2>
+<p>在 Safari 里按住一个链接，拖到页面空白处松开 → 在<strong>后台新标签页</strong>打开它，你还停留在当前页面。适合一边看列表一边攒链接。第一次使用时要允许「自动化」权限。可在「通用设置 → 鼠标手势」里关闭。</p>
+
+<h2 id="settings">16. 设置一览</h2>
+<p>菜单栏图标菜单：</p>
+<table>
+  <tr><th>菜单项</th><th>作用</th></tr>
+  <tr><td>启用</td><td>临时关闭 / 打开全部手势</td></tr>
+  <tr><td>偏好设置…</td><td>打开设置窗口</td></tr>
+  <tr><td>授予辅助功能权限…</td><td>重新打开权限向导</td></tr>
+  <tr><td>开机自启</td><td>登录时自动启动</td></tr>
+  <tr><td>打开配置文件… / 重新加载配置</td><td>高级用法，一般用不到</td></tr>
+  <tr><td>退出 GestureKit</td><td>完全退出</td></tr>
+</table>
+<p>设置窗口各页：</p>
+<table>
+  <tr><th>页面</th><th>内容</th></tr>
+  <tr><td>普通鼠标</td><td>手势规则（全局 / 按 App）</td></tr>
+  <tr><td>边角触发</td><td>四个屏幕角滚轮的动作、音量步长</td></tr>
+  <tr><td>手势记录</td><td>最近 200 次手势，评价与学习</td></tr>
+  <tr><td>黑名单</td><td>不工作的 App</td></tr>
+  <tr><td>规则管理</td><td>导入 / 导出规则，重置全部设置</td></tr>
+  <tr><td>通用设置</td><td>开机自启、菜单栏图标、语言（中 / 英）、手势按键、截图与衣架、平滑滚动、轨迹颜色与宽度、执行提示</td></tr>
+</table>
+
+<h2 id="faq">17. 常见问题</h2>
+<h3>手势完全没反应</h3>
+<ol>
+  <li>看菜单栏图标菜单里<strong>启用</strong>是否打勾。</li>
+  <li>检查<span class="path">系统设置 → 隐私与安全性 → 辅助功能</span>里 GestureKit 的开关是否打开。如果开着还不行：选中 GestureKit 点「−」删掉，再点「+」重新添加 <code>/Applications/GestureKit.app</code>。</li>
+  <li>确认当前 App 不在「黑名单」里。</li>
+  <li>确认按的键和「通用设置 → 画手势时按住」一致（右键 / 左右双键）。</li>
+</ol>
+<h3>手势总是认错</h3>
+<p>去「手势记录」页给认错的那几次点 👎，选「我想画的是…」。另外画的时候尽量果断、线条直一点，折线手势的拐角画成直角。</p>
+<h3>右键菜单出不来了</h3>
+<p>只<strong>单击</strong>右键（不拖动）时右键菜单会照常弹出。如果按住右键时手抖动了一点点，可能被当成了手势起手，松开就好。</p>
+<h3>截图是黑屏或截不了</h3>
+<p>去<span class="path">隐私与安全性 → 屏幕与系统录音</span>打开 GestureKit，然后<strong>退出 GestureKit 再重新打开</strong>。</p>
+<h3>和其他鼠标手势软件一起用</h3>
+<p>如果同时开着别的鼠标手势工具（如 BetterAndBetter、BetterTouchTool 的鼠标手势），一个手势会被执行两次，右键也可能异常。请只保留一个。</p>
+<h3>我想把设置分享给别人</h3>
+<p>「规则管理 → 导出规则」得到一个 <code>.json</code> 文件，对方用「导入规则」即可。常用密码不会被导出。</p>
+<h3>出了问题怎么反馈</h3>
+<p>把这个文件发给我：<code>~/Library/Application Support/GestureKit/gesturekit.log</code>（在访达里按 <kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd>，粘贴这个路径即可找到）。日志里不含密码。</p>
+
+<h2 id="uninstall">18. 卸载</h2>
+<ol>
+  <li>菜单栏图标 → <strong>退出 GestureKit</strong>。</li>
+  <li>把「应用程序」里的 GestureKit 拖到废纸篓。</li>
+  <li>（可选）删除设置和截图：在访达按 <kbd>⇧</kbd><kbd>⌘</kbd><kbd>G</kbd>，前往 <code>~/Library/Application Support/</code>，删除 <code>GestureKit</code> 文件夹。</li>
+  <li>（可选）删除保存的常用密码：打开「钥匙串访问」，搜索 <code>local.gesturekit.password</code>，删除找到的条目。</li>
+  <li>（可选）在<span class="path">隐私与安全性</span>的「辅助功能」「屏幕与系统录音」里选中 GestureKit 点「−」移除。</li>
+</ol>
+
+<h2 id="privacy">19. 隐私说明</h2>
+<ul>
+  <li>GestureKit <strong>不联网</strong>，不上传、不统计任何数据。</li>
+  <li>它只监听鼠标按键、拖动和滚轮来识别手势，<strong>不监听键盘输入</strong>。</li>
+  <li>设置、手势记录、截图都只存在本机 <code>~/Library/Application Support/GestureKit/</code>；常用密码只存在本机钥匙串。</li>
+  <li>文字识别使用 macOS 自带的离线识别，图片不会离开你的电脑。</li>
+</ul>
+
+</main>
+</body>
+</html>
